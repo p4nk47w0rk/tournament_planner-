@@ -93,26 +93,30 @@ export interface AuthState {
 }
 
 // ============================================
-// Guest Token Types (für Guest View / QR Sharing)
+// Guest Token Types (T01-T06)
 // ============================================
 
 export interface GuestToken {
-  id: number;
+  id: string;
   token: string;
   tournamentSlug: string;
+  expiresAt?: string;
+  isValid?: boolean;
+  archived?: boolean;
   createdAt: string;
 }
 
 export interface GuestTokenDbRow {
-  id: number;
-  token: string;
+  id: string;
   tournament_slug: string;
+  token: string;
+  expires_at?: string;
+  archived?: boolean;
   created_at: string;
-  archived: boolean;
 }
 
 // ============================================
-// DB Row Types (for type-safe Supabase mapping)
+// Database Row Types
 // ============================================
 
 export interface GoalDbRow {
@@ -129,14 +133,14 @@ export interface MatchDbRow {
   match_no: number;
   time: string;
   pitch: "A" | "B";
-  group_name: "A" | "B";
-  phase: MatchPhase;
+  group: "A" | "B";
+  phase: string;
   home_team: string;
   away_team: string;
   home_score: number | null;
   away_score: number | null;
-  status: MatchStatus;
+  status: string;
   fairplay: boolean;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }

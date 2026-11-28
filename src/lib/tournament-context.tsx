@@ -16,6 +16,24 @@ export interface Tournament {
   invitationUrl?: string;
 }
 
+// Static tournament data — exported so it's reliably included in the client bundle
+export const TOURNAMENTS: Tournament[] = [
+  {
+    id: "bambini-cup-2026",
+    name: "Bambini-Cup 2026",
+    shortName: "Bambini-Cup",
+    slug: "bambini-cup-2026",
+    status: "upcoming",
+    date: "5. Dezember 2026",
+    location: "Sporthalle Vilémov",
+    teamCount: 10,
+    matchCount: 20,
+    groupCount: 2,
+    invitationUrl: "/flyers/bambini-cup-2026.jpeg",
+  },
+];
+
+// Typed slug list for guest-view type safety
 export const TOURNAMENT_SLUGS = ["bambini-cup-2026"] as const;
 export type TournamentSlug = (typeof TOURNAMENT_SLUGS)[number];
 
@@ -36,10 +54,6 @@ export const TOURNAMENT_METADATA: Record<
     invitationUrl: "/flyers/bambini-cup-2026.jpeg",
   },
 };
-
-function getTournaments(slugs: readonly TournamentSlug[]): Tournament[] {
-  return slugs.map((slug) => ({ ...TOURNAMENT_METADATA[slug], slug }));
-}
 
 interface TournamentContextValue {
   tournaments: Tournament[];
@@ -68,14 +82,13 @@ export function TournamentProvider({
 
   const activeTournament =
     activeSlug && typeof window !== "undefined"
-      ? (getTournaments(TOURNAMENT_SLUGS).find((t) => t.slug === activeSlug) ??
-        null)
+      ? (TOURNAMENTS.find((t) => t.slug === activeSlug) ?? null)
       : null;
 
   return (
     <TournamentContext.Provider
       value={{
-        tournaments: getTournaments(TOURNAMENT_SLUGS),
+        tournaments: TOURNAMENTS,
         activeTournament,
         setActiveTournament,
         activeSlug,

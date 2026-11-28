@@ -1,6 +1,6 @@
 "use client";
 
-import type { PrivacySection } from "@/app/admin/settings/types";
+import type { PrivacySection } from "@/app/admin/settings/page";
 
 /* ============================================
  * PrivacyEditor

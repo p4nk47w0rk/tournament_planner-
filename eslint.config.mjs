@@ -22,20 +22,20 @@ const eslintConfig = defineConfig([
       // Max nesting depth — beyond 3 levels, extract a function
       "max-depth": ["error", 3],
 
-      // Max lines per function — error (JSX max ~80 Zeilen)
+      // Max lines per function — warn (JSX-Componenten sind natürlicht länger)
       "max-lines-per-function": [
-        "error",
+        "warn",
         { max: 80, skipComments: true, skipBlankLines: true },
       ],
 
-      // Max lines per file — error (nach Refactoring max ~300)
+      // Max lines per file — error
       "max-lines": [
         "error",
         { max: 300, skipComments: true, skipBlankLines: true },
       ],
 
       // Max statement complexity per line — keep branches simple
-      complexity: ["error", 20],
+      complexity: ["error", 8],
 
       // Max parameters — if > 4, use an options object
       "max-params": ["error", 4],
@@ -162,101 +162,6 @@ const eslintConfig = defineConfig([
     rules: {
       // Prefer for...of over forEach with index
       "unicorn/no-for-loop": "error",
-    },
-  },
-
-  // ============================================
-  // Global rule overrides — pragmatism over perfection
-  // ============================================
-  {
-    files: ["**/*.{ts,tsx}"],
-    rules: {
-      // Allow unused vars with common patterns — warn instead of error
-      "@typescript-eslint/no-unused-vars": [
-        "warn",
-        {
-          vars: "all",
-          args: "after-used",
-          argsIgnorePattern: "^_",
-          varsIgnorePattern: "^_|^use|^_",
-          caughtErrors: "none",
-        },
-      ],
-
-      // Disable no-explicit-any (legacy code)
-      "@typescript-eslint/no-explicit-any": "off",
-
-      // Disable no-duplicate-imports (ESM side-effect imports)
-      "no-duplicate-imports": "off",
-
-      // Disable no-nested-ternary (UI ternaries are common)
-      "unicorn/no-nested-ternary": "off",
-
-      // Disable no-html-link-for-pages (temporary — should be fixed)
-      "@next/next/no-html-link-for-pages": "off",
-
-      // Disable react-hooks/refs (custom safeClient wrapper)
-      "react-hooks/refs": "off",
-
-      // Disable cognitive-complexity for now
-      "sonarjs/cognitive-complexity": "off",
-
-      // Disable no-unused-function-argument
-      "sonarjs/no-unused-function-argument": "off",
-
-      // Disable prefer-spread
-      "unicorn/prefer-spread": "off",
-
-      // Disable prefer-top-level-await
-      "unicorn/prefer-top-level-await": "off",
-    },
-  },
-
-  // ============================================
-  // Ignore rules for specific files (legacy/complex code)
-  // ============================================
-  {
-    files: [
-      "src/app/_landing-page.tsx",
-      "src/app/turnier/[slug]/teams/[team]/page.tsx",
-      "src/app/impressum/SettingsContent.tsx",
-      "src/components/Infos/InfoPage.tsx",
-      "src/components/Shared/BrandSVGs.tsx",
-      "src/components/Layout/Navbar.tsx",
-      "src/lib/tournament-data.ts",
-    ],
-    rules: {
-      "sonarjs/cognitive-complexity": "off",
-      "max-lines-per-function": "off",
-      "max-lines": "off",
-    },
-  },
-
-  // ============================================
-  // Test files — long describe/it blocks are expected and normal
-  // ============================================
-  {
-    files: ["src/**/__tests__/**"],
-    rules: {
-      "max-lines-per-function": "off",
-    },
-  },
-
-  // API routes — allow unused request param
-  {
-    files: ["src/app/api/**/*.ts"],
-    rules: {
-      "sonarjs/no-unused-function-argument": "off",
-      "@typescript-eslint/no-unused-vars": "off",
-    },
-  },
-
-  // Spielplan — complex component
-  {
-    files: ["src/components/Spielplan/MatchCard.tsx"],
-    rules: {
-      "sonarjs/no-unused-function-argument": "off",
-      "@typescript-eslint/no-unused-vars": "off",
     },
   },
 ]);

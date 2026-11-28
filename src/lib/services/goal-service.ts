@@ -6,50 +6,36 @@
  */
 
 import { createClient } from "@/lib/supabase/client";
-import type { Goal, GoalDbRow } from "@/lib/types";
+import type { Goal } from "@/lib/types";
+
+const TIMEOUT = 2000; // ms
+
+type QueryResult<T> = { data: T | null; error: unknown };
+
+/**
+ * Wrap a thenable (Supabase builder) with a timeout.
+ * Uses PromiseLike cast — Supabase builders are awaitable at runtime.
+ */
+function withTimeout<T>(thenable: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Request timed out after 2s"));
+    }, ms);
+
+    thenable.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (reason) => {
+        clearTimeout(timer);
+        reject(reason);
+      }
+    );
+  });
+}
 
 export class GoalService {
-  /**
-   * Normalize goal input data — pure function
-   */
-  static normalizeGoalData(
-    matchId: number,
-    team: string,
-    minute: string | null | undefined,
-    player: string | null | undefined
-  ) {
-    return {
-      match_id: matchId,
-      team,
-      minute: minute || null,
-      player: player || null,
-    };
-  }
-
-  /**
-   * Map Supabase row to Goal interface — pure function
-   */
-  static mapToGoal(row: GoalDbRow): Goal {
-    return {
-      id: row.id,
-      matchId: row.match_id,
-      team: row.team,
-      minute: row.minute,
-      player: row.player,
-      createdAt: row.created_at,
-    };
-  }
-
-  /**
-   * Sort goals by creation time — pure function
-   */
-  static sortGoalsByTime(goals: Goal[]): Goal[] {
-    return [...goals].sort(
-      (a, b) =>
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-    );
-  }
-
   /**
    * Add a goal to a match
    */
@@ -60,18 +46,27 @@ export class GoalService {
     player?: string | null
   ): Promise<Goal> {
     const supabase = createClient();
-    const data = this.normalizeGoalData(matchId, team, minute, player);
 
-    const { data: result, error } = await supabase
+    const builder = supabase
       .from("goals")
-      .insert(data)
+      .insert({
+        match_id: matchId,
+        team,
+        minute: minute || null,
+        player: player || null,
+      })
       .select()
       .single();
 
-    if (error) throw error;
-    if (!result) throw new Error("Goal created but no data returned");
+    const result = await withTimeout(
+      builder as unknown as PromiseLike<QueryResult<Goal>>,
+      TIMEOUT
+    );
 
-    return this.mapToGoal(result);
+    if (result.error) throw result.error;
+    if (!result.data) throw new Error("Goal created but no data returned");
+
+    return result.data;
   }
 
   /**
@@ -80,16 +75,21 @@ export class GoalService {
   static async getGoals(matchId: number): Promise<Goal[]> {
     const supabase = createClient();
 
-    const { data, error } = await supabase
+    const builder = supabase
       .from("goals")
       .select("*")
       .eq("match_id", matchId)
       .order("created_at", { ascending: true });
 
-    if (error) throw error;
-    if (!data) return [];
+    const result = await withTimeout(
+      builder as unknown as PromiseLike<QueryResult<Goal[]>>,
+      TIMEOUT
+    );
 
-    return this.sortGoalsByTime(data.map((row) => this.mapToGoal(row)));
+    if (result.error) throw result.error;
+    if (!result.data) return [];
+
+    return result.data;
   }
 
   /**
@@ -98,9 +98,14 @@ export class GoalService {
   static async removeGoal(goalId: number): Promise<void> {
     const supabase = createClient();
 
-    const { error } = await supabase.from("goals").delete().eq("id", goalId);
+    const builder = supabase.from("goals").delete().eq("id", goalId);
 
-    if (error) throw error;
+    const result = await withTimeout(
+      builder as unknown as PromiseLike<QueryResult<null>>,
+      TIMEOUT
+    );
+
+    if (result.error) throw result.error;
   }
 
   /**
@@ -109,22 +114,21 @@ export class GoalService {
   static subscribeToGoals(matchId: number, callback: (goal: Goal) => void) {
     const supabase = createClient();
 
-    const channel = supabase
-      .channel(`goals-${matchId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "goals",
-          filter: `match_id=eq.${matchId}`,
-        },
-        (payload) => {
-          const data = payload.new as GoalDbRow;
-          callback(this.mapToGoal(data));
-        }
-      )
-      .subscribe();
+    const channel = supabase.channel(`goals-${matchId}`).on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "goals",
+        filter: `match_id=eq.${matchId}`,
+      },
+      (payload) => {
+        const data = payload.new as unknown as Goal;
+        callback(data);
+      }
+    );
+
+    channel.subscribe();
 
     return () => {
       channel.unsubscribe();
