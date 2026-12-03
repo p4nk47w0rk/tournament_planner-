@@ -6,46 +6,19 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { getSession } from "@/lib/supabase/server";
+import { createAdminClient, getSession } from "@/lib/supabase/server";
+
+function checkAdminRole(session: {
+  user?: { user_metadata?: Record<string, string> };
+}) {
+  const role =
+    (session.user?.user_metadata as Record<string, string>)?.role ?? "user";
+  return role === "super_admin";
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const role = (session.user?.user_metadata?.role ?? "user") as string;
-    if (role !== "super_admin") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const { id } = await request.json();
-    if (!id) {
-      return NextResponse.json(
-        { error: "Request ID is required" },
-        { status: 400 }
-      );
-    }
-
-    const supabase = createAdminClient();
-
-    // Update to rejected
-    const { error } = await supabase
-      .from("activation_requests")
-      .update({ status: "rejected" })
-      .eq("id", id);
-
-    if (error) {
-      console.error("Reject error:", error.message);
-      return NextResponse.json(
-        { error: "Failed to reject request" },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({ success: true });
+    return await handleRejectRequest(request);
   } catch (error) {
     console.error("Reject request failed:", error);
     return NextResponse.json(
@@ -53,4 +26,36 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+async function handleRejectRequest(request: NextRequest) {
+  const session = await getSession();
+  if (!session || !checkAdminRole(session)) {
+    return NextResponse.json(
+      { error: !session ? "Unauthorized" : "Forbidden" },
+      { status: !session ? 401 : 403 }
+    );
+  }
+
+  const { id } = await request.json();
+  if (!id)
+    return NextResponse.json(
+      { error: "Request ID is required" },
+      { status: 400 }
+    );
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("activation_requests")
+    .update({ status: "rejected" })
+    .eq("id", id);
+  if (error) {
+    console.error("Reject error:", error.message);
+    return NextResponse.json(
+      { error: "Failed to reject request" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ success: true });
 }

@@ -14,7 +14,7 @@ import type { PostgrestSingleResponse } from "@supabase/supabase-js";
  * Minimal Supabase client interface — typ-sicher über PostgrestSingleResponse.
  * Ermöglicht Mocking in Tests.
  */
-interface SupabaseClient {
+export interface SupabaseClient {
   from<T>(table: string): {
     insert(data: Record<string, unknown>): {
       select(): Promise<PostgrestSingleResponse<T[] | null>>;
@@ -40,9 +40,16 @@ const MAX_RETRIES = 5;
 function generateHexToken(): string {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "23505"
+  );
 }
 
 export class GuestTokenService {
@@ -67,15 +74,7 @@ export class GuestTokenService {
 
       if (error) {
         lastError = error;
-        // UNIQUE-Verstoß → Retry mit neuem Token
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          (error as { code?: string }).code === "23505"
-        ) {
-          continue;
-        }
+        if (isUniqueViolation(error)) continue;
         throw error;
       }
 

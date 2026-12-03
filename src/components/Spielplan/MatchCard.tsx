@@ -1,6 +1,6 @@
 "use client";
 
-import { type Match, type Goal } from "@/lib/types";
+import type { Match } from "@/lib/types";
 import { TEAMS } from "@/lib/tournament-data";
 import MatchHeader from "./MatchHeader";
 import ScoreDisplay from "./ScoreDisplay";
@@ -25,6 +25,51 @@ interface MatchCardProps {
   onGoalRemove?: (goalId: number) => void;
 }
 
+function getMatchStatus(match: Match): "finished" | "upcoming" {
+  return match.homeScore !== null || match.awayScore !== null
+    ? "finished"
+    : "upcoming";
+}
+
+interface Goal {
+  id: number;
+  minute?: string;
+  team: string;
+  player?: string;
+}
+
+interface MatchContentProps {
+  goals: Goal[];
+  editable: boolean;
+  match: Match;
+  onGoalAdd?: (
+    matchId: number,
+    team: string,
+    minute?: string,
+    player?: string
+  ) => void;
+  onGoalRemove?: (goalId: number) => void;
+}
+
+function MatchContent({
+  goals,
+  editable,
+  match,
+  onGoalAdd,
+  onGoalRemove,
+}: MatchContentProps) {
+  if (goals.length > 0 && !editable) return <GoalsFeed goals={goals} />;
+  if (editable && onGoalAdd)
+    return (
+      <GoalEntry
+        match={match}
+        onGoalAdd={onGoalAdd}
+        onGoalRemove={onGoalRemove}
+      />
+    );
+  return null;
+}
+
 export default function MatchCard({
   match,
   editable = false,
@@ -35,14 +80,12 @@ export default function MatchCard({
   const goals = useMatchGoals(match.id);
   const homeTeam = TEAMS.find((t) => t.name === match.homeTeam);
   const awayTeam = TEAMS.find((t) => t.name === match.awayTeam);
-  const status =
-    match.homeScore !== null || match.awayScore !== null
-      ? "finished"
-      : "upcoming";
+  const status = getMatchStatus(match);
+  const opacityClass = status === "finished" ? "opacity-80" : "";
 
   return (
     <div
-      className={`match-card rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card p-4 transition-all duration-200 ${status === "finished" ? "opacity-80" : ""}`}
+      className={`match-card rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card p-4 transition-all duration-200 ${opacityClass}`}
     >
       <MatchHeader
         time={match.time}
@@ -61,14 +104,13 @@ export default function MatchCard({
         />
         <TeamSection team={awayTeam} name={match.awayTeam} reverse />
       </div>
-      {!editable && goals.length > 0 && <GoalsFeed goals={goals} />}
-      {editable && onGoalAdd && (
-        <GoalEntry
-          match={match}
-          onGoalAdd={onGoalAdd}
-          onGoalRemove={onGoalRemove}
-        />
-      )}
+      <MatchContent
+        goals={goals}
+        editable={editable}
+        match={match}
+        onGoalAdd={onGoalAdd}
+        onGoalRemove={onGoalRemove}
+      />
     </div>
   );
 }

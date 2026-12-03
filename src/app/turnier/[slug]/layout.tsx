@@ -105,11 +105,7 @@ export default function TournamentLayout({
 
           {/* Sub navigation tabs */}
           <Suspense fallback={null}>
-            <TournamentTabs
-              slug={slug}
-              subNavs={SUB_NAVS}
-              tournament={tournament}
-            />
+            <TournamentTabs slug={slug} subNavs={SUB_NAVS} />
           </Suspense>
         </div>
       </div>

@@ -57,6 +57,46 @@ const FALLBACK_PRIVACY = [
   },
 ];
 
+function renderSettings(
+  settingsKey: "imprint" | "privacy",
+  data: unknown,
+  error: unknown
+): React.JSX.Element {
+  if (error || !data) return getFallback(settingsKey);
+  const renderer = getRenderer(settingsKey, data as Record<string, unknown>);
+  return renderer?.() ?? getFallback(settingsKey);
+}
+
+function getFallback(key: string) {
+  return key === "imprint" ? (
+    <ImprintCard settings={FALLBACK_IMPRINT} />
+  ) : (
+    <PrivacyCard sections={FALLBACK_PRIVACY} />
+  );
+}
+
+function getRenderer(key: string, value: Record<string, unknown>) {
+  if (key === "imprint" && "company" in value) {
+    const ImprintWrapper = function ImprintWrapper() {
+      return (
+        <ImprintCard settings={value as Record<string, string | undefined>} />
+      );
+    };
+    return ImprintWrapper;
+  }
+  if (key === "privacy" && "sections" in value) {
+    const PrivacyWrapper = function PrivacyWrapper() {
+      return (
+        <PrivacyCard
+          sections={value.sections as Array<{ title: string; content: string }>}
+        />
+      );
+    };
+    return PrivacyWrapper;
+  }
+  return undefined;
+}
+
 /* ============================================
  * Server-Component
  * ============================================ */
@@ -76,30 +116,5 @@ export default async function SettingsContent({
     .eq("locale", locale)
     .single();
 
-  if (error || !data) {
-    if (settingsKey === "imprint")
-      return <ImprintCard settings={FALLBACK_IMPRINT} />;
-    return <PrivacyCard sections={FALLBACK_PRIVACY} />;
-  }
-
-  const value = data.value as Record<string, unknown>;
-
-  if (settingsKey === "imprint" && "company" in value) {
-    return (
-      <ImprintCard settings={value as Record<string, string | undefined>} />
-    );
-  }
-
-  if (settingsKey === "privacy" && "sections" in value) {
-    return (
-      <PrivacyCard
-        sections={value.sections as Array<{ title: string; content: string }>}
-      />
-    );
-  }
-
-  // Fallback
-  if (settingsKey === "imprint")
-    return <ImprintCard settings={FALLBACK_IMPRINT} />;
-  return <PrivacyCard sections={FALLBACK_PRIVACY} />;
+  return renderSettings(settingsKey, data, error);
 }

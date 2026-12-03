@@ -8,7 +8,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { GuestTokenService } from "@/lib/services/guest-token-service";
+import {
+  GuestTokenService,
+  type SupabaseClient,
+} from "@/lib/services/guest-token-service";
 
 export async function POST(request: NextRequest) {
   const supabase = createAdminClient();
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
     const token = (data as { token: string }).token;
     const success = await GuestTokenService.archiveToken(
       token,
-      supabase as any
+      supabase as unknown as SupabaseClient
     );
 
     if (!success) {

@@ -23,8 +23,20 @@ console.log(
 console.log("Tables defined: matches, standings, goals, edits");
 console.log("");
 
-// Split SQL into individual statements
-// We need to be careful with semicolons inside strings, so we use a simple heuristic
+function isInString(char: string, i: number, sql: string): boolean {
+  if (char !== "'" && char !== '"') return false;
+  if (i === 0) return true;
+  return sql[i - 1] !== "\\";
+}
+
+function isStatementSeparator(char: string, inString: boolean): boolean {
+  return char === ";" && !inString;
+}
+
+function isEmptyComment(text: string): boolean {
+  return text.length === 0 || text.startsWith("--");
+}
+
 function splitSQLStatements(sql: string): string[] {
   const statements: string[] = [];
   let current = "";
@@ -33,10 +45,8 @@ function splitSQLStatements(sql: string): string[] {
 
   for (let i = 0; i < sql.length; i++) {
     const char = sql[i];
-    const nextChar = sql[i + 1];
 
-    // Handle string literals
-    if ((char === "'" || char === '"') && (i === 0 || sql[i - 1] !== "\\")) {
+    if (isInString(char, i, sql)) {
       if (!inString) {
         inString = true;
         stringChar = char;
@@ -45,10 +55,9 @@ function splitSQLStatements(sql: string): string[] {
       }
     }
 
-    // Statement separator
-    if (char === ";" && !inString) {
+    if (isStatementSeparator(char, inString)) {
       const trimmed = current.trim();
-      if (trimmed.length > 0 && !trimmed.startsWith("--")) {
+      if (!isEmptyComment(trimmed)) {
         statements.push(trimmed + ";");
       }
       current = "";
@@ -57,9 +66,8 @@ function splitSQLStatements(sql: string): string[] {
     }
   }
 
-  // Handle last statement without semicolon
   const trimmed = current.trim();
-  if (trimmed.length > 0 && !trimmed.startsWith("--")) {
+  if (!isEmptyComment(trimmed)) {
     statements.push(trimmed);
   }
 
@@ -148,7 +156,7 @@ if (mode === "remote") {
     );
   }
 
-  main();
+  await main();
 } else {
   console.log("Local mode (default):");
   console.log("  - Docker: docker compose up -d");

@@ -1,8 +1,5 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { useTournament } from "@/lib/tournament-context";
-
 // Import match services needed by the wrapper
 import "@/lib/services/match-service";
 import "@/lib/services/goal-service";

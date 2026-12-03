@@ -1,7 +1,7 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import {
+  createClient,
   isLocalDevAuth,
   getLocalDevSession,
   getLocalDevUser,
@@ -28,7 +28,7 @@ export function useSession() {
         setLoading(false);
         return;
       }
-      setSession(getLocalDevSession() as any);
+      setSession(getLocalDevSession());
       setLoading(false);
       return;
     }

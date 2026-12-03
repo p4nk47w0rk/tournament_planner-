@@ -1,6 +1,18 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
+import type { Session, User } from "@supabase/supabase-js";
+
+function createMockUser(): User {
+  return {
+    id: "local-dev-user",
+    email: process.env.NEXT_PUBLIC_LOCAL_DEV_EMAIL || "",
+    app_metadata: {},
+    user_metadata: {},
+    aud: "authenticated",
+    created_at: "2025-01-01T00:00:00.000Z",
+  } as User;
+}
 
 export function createClient() {
   return createBrowserClient(
@@ -18,11 +30,6 @@ export function createLocalClient() {
   );
 }
 
-/**
- * Local-Dev-Auth client helper:
- * Wenn LOCAL_DEV_EMAIL + LOCAL_DEV_PASSWORD gesetzt sind,
- * verhalten sich die Auth-Hooks so, als wäre man eingeloggt.
- */
 export function isLocalDevAuth() {
   return !!(
     process.env.NEXT_PUBLIC_LOCAL_DEV_EMAIL &&
@@ -30,27 +37,19 @@ export function isLocalDevAuth() {
   );
 }
 
-export function getLocalDevUser() {
+export function getLocalDevUser(): User | null {
   if (!isLocalDevAuth()) return null;
-  return {
-    id: "local-dev-user",
-    email: process.env.NEXT_PUBLIC_LOCAL_DEV_EMAIL!,
-    app_metadata: {},
-    user_metadata: {},
-    aud: "authenticated",
-    created_at: "2025-01-01T00:00:00.000Z",
-  };
+  return createMockUser();
 }
 
-export function getLocalDevSession() {
+export function getLocalDevSession(): Session | null {
   if (!isLocalDevAuth()) return null;
   return {
-    user: getLocalDevUser(),
+    user: createMockUser(),
     expires_at: 4070908800,
     expires_in: 3600,
     access_token: "local-mock-jwt",
     refresh_token: "local-mock-refresh",
     token_type: "bearer",
-    user_id: "local-dev-user",
   };
 }

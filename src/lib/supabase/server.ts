@@ -93,7 +93,8 @@ export async function getSession() {
   // Local dev: always return a mock session
   if (process.env.LOCAL_DEV_EMAIL && process.env.LOCAL_DEV_PASSWORD) {
     const localSession = getLocalDevSession();
-    if (localSession) return localSession as any;
+    if (localSession)
+      return localSession as ReturnType<typeof getLocalDevSession>;
   }
 
   const supabase = await createClient();
@@ -105,7 +106,10 @@ export async function getSession() {
 
 export async function getUser() {
   const localSession = getLocalDevSession();
-  if (localSession?.user) return localSession.user as any;
+  if (localSession?.user)
+    return localSession.user as NonNullable<
+      ReturnType<typeof getLocalDevSession>
+    >["user"];
 
   const supabase = await createClient();
   const {

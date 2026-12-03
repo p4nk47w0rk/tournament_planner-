@@ -17,36 +17,39 @@ interface ArchivedViewProps {
   slug: string;
 }
 
+function getFinalMedalists(matches: Match[]): { gold: string; silver: string } {
+  const finalMatch = matches.find(
+    (m) => m.phase === "final" && m.status === "finished"
+  );
+
+  if (!finalMatch) return { gold: "—", silver: "—" };
+
+  const homeWon = (finalMatch.homeScore ?? 0) > (finalMatch.awayScore ?? 0);
+  return {
+    gold: homeWon ? finalMatch.homeTeam : finalMatch.awayTeam,
+    silver: homeWon ? finalMatch.awayTeam : finalMatch.homeTeam,
+  };
+}
+
+function getBronzeMedalist(matches: Match[]): string {
+  const bronzeMatch = matches.find(
+    (m) => m.phase === "bronze" && m.status === "finished"
+  );
+
+  if (!bronzeMatch) return "—";
+
+  return (bronzeMatch.homeScore ?? 0) > (bronzeMatch.awayScore ?? 0)
+    ? bronzeMatch.homeTeam
+    : bronzeMatch.awayTeam;
+}
+
 function getMedalTeams(matches: Match[]): {
   gold: string;
   silver: string;
   bronze: string;
 } {
-  const finalMatch = matches.find(
-    (m) => m.phase === "final" && m.status === "finished"
-  );
-  const bronzeMatch = matches.find(
-    (m) => m.phase === "bronze" && m.status === "finished"
-  );
-
-  let goldTeam = "—";
-  let silverTeam = "—";
-  let bronzeTeam = "—";
-
-  if (finalMatch) {
-    const homeWon = (finalMatch.homeScore ?? 0) > (finalMatch.awayScore ?? 0);
-    goldTeam = homeWon ? finalMatch.homeTeam : finalMatch.awayTeam;
-    silverTeam = homeWon ? finalMatch.awayTeam : finalMatch.homeTeam;
-  }
-
-  if (bronzeMatch) {
-    bronzeTeam =
-      (bronzeMatch.homeScore ?? 0) > (bronzeMatch.awayScore ?? 0)
-        ? bronzeMatch.homeTeam
-        : bronzeMatch.awayTeam;
-  }
-
-  return { gold: goldTeam, silver: silverTeam, bronze: bronzeTeam };
+  const { gold, silver } = getFinalMedalists(matches);
+  return { gold, silver, bronze: getBronzeMedalist(matches) };
 }
 
 export default function ArchivedView({

@@ -8,19 +8,12 @@ interface SubNav {
   label: string;
 }
 
-interface Tournament {
-  name: string;
-  status?: string;
-}
-
 export default function TournamentTabs({
   slug,
   subNavs,
-  tournament,
 }: {
   slug: string;
   subNavs: SubNav[];
-  tournament: Tournament;
 }) {
   const pathname = usePathname();
 

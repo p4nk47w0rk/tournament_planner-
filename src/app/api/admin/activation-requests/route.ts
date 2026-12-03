@@ -5,10 +5,9 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { getSession } from "@/lib/supabase/server";
+import { createAdminClient, getSession } from "@/lib/supabase/server";
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const session = await getSession();
     if (!session) {
@@ -16,9 +15,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Check if user is super_admin
-    const role = (session.user?.user_metadata?.role ??
-      session.user?.user_metadata?.role ??
-      "user") as string;
+    const role = ((session.user?.user_metadata as Record<string, string>)
+      ?.role ?? "user") as string;
 
     if (role !== "super_admin") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

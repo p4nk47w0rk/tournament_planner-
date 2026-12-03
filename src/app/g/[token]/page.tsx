@@ -10,7 +10,10 @@
  */
 
 import { notFound } from "next/navigation";
-import { GuestTokenService } from "@/lib/services/guest-token-service";
+import {
+  GuestTokenService,
+  type SupabaseClient,
+} from "@/lib/services/guest-token-service";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   TOURNAMENT_METADATA,
@@ -28,71 +31,81 @@ interface PageProps {
  * Defensiv: Falls DB-Tabelle noch nicht existiert,
  * gibt es ein sicheres Fallback.
  */
+
+interface TokenInfo {
+  tournamentSlug: string | undefined;
+  isArchived: boolean;
+}
+
+function fetchTokenInfo(token: string) {
+  return (async () => {
+    try {
+      const supabase = createAdminClient();
+      const guestToken = await GuestTokenService.getTokenByToken(
+        token,
+        supabase as unknown as SupabaseClient
+      );
+      const tournamentSlug = guestToken?.tournamentSlug;
+
+      if (tournamentSlug) {
+        const isArchived = await GuestTokenService.isTokenArchived(
+          token,
+          supabase as unknown as SupabaseClient
+        );
+        return { tournamentSlug, isArchived } as TokenInfo;
+      }
+    } catch {
+      // Table existiert noch nicht oder DB-Zugriff fehlgeschlagen
+    }
+    return { tournamentSlug: undefined, isArchived: false } as TokenInfo;
+  })();
+}
+
+function getFallbackMetadata() {
+  return {
+    title: "Gast-View — Turnier nicht gefunden",
+    description: "Das Turnier wurde nicht gefunden oder der Link ist ungültig.",
+  };
+}
+
+function buildTitle(name: string, isArchived: boolean) {
+  return isArchived ? `${name} — Ergebnisse` : `${name} — Live Ergebnisse`;
+}
+
+function buildDescription(isArchived: boolean) {
+  return isArchived
+    ? "Finale Ergebnisse und Endtabelle"
+    : "Spielplan, Ergebnisse & Tabellenstand in Echtzeit";
+}
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { token } = await params;
+  const { tournamentSlug, isArchived } = await fetchTokenInfo(token);
 
-  let tournamentSlug: string | undefined;
-  let isArchived = false;
+  const key = tournamentSlug as keyof typeof TOURNAMENT_METADATA;
+  const tournament = TOURNAMENT_METADATA[key];
 
-  try {
-    const supabase = createAdminClient();
-    const guestToken = await GuestTokenService.getTokenByToken(
-      token,
-      supabase as any
-    );
-    tournamentSlug = guestToken?.tournamentSlug;
-
-    if (tournamentSlug) {
-      isArchived = await GuestTokenService.isTokenArchived(
-        token,
-        supabase as any
-      );
-    }
-  } catch {
-    // Table existiert noch nicht oder DB-Zugriff fehlgeschlagen
-    // → Fallback OG-Tags
+  if (!tournamentSlug || !tournament) {
+    return getFallbackMetadata();
   }
 
-  if (
-    !tournamentSlug ||
-    !TOURNAMENT_METADATA[tournamentSlug as keyof typeof TOURNAMENT_METADATA]
-  ) {
-    return {
-      title: "Gast-View — Turnier nicht gefunden",
-      description:
-        "Das Turnier wurde nicht gefunden oder der Link ist ungültig.",
-    };
-  }
-
-  const tournament =
-    TOURNAMENT_METADATA[tournamentSlug as keyof typeof TOURNAMENT_METADATA];
+  const title = buildTitle(tournament.name, isArchived);
+  const description = buildDescription(isArchived);
 
   return {
-    title: isArchived
-      ? `${tournament.name} — Ergebnisse`
-      : `${tournament.name} — Live Ergebnisse`,
-    description: isArchived
-      ? "Finale Ergebnisse und Endtabelle"
-      : "Spielplan, Ergebnisse & Tabellenstand in Echtzeit",
+    title,
+    description,
     openGraph: {
-      title: isArchived
-        ? `${tournament.name} — Ergebnisse`
-        : `${tournament.name} — Live Ergebnisse`,
-      description: isArchived
-        ? "Finale Ergebnisse und Endtabelle"
-        : "Spielplan, Ergebnisse & Tabellenstand in Echtzeit",
+      title,
+      description,
       type: "website",
     },
     twitter: {
       card: "summary",
-      title: isArchived
-        ? `${tournament.name} — Ergebnisse`
-        : `${tournament.name} — Live Ergebnisse`,
-      description: isArchived
-        ? "Finale Ergebnisse und Endtabelle"
-        : "Spielplan, Ergebnisse & Tabellenstand in Echtzeit",
+      title,
+      description,
     },
   };
 }
@@ -114,12 +127,12 @@ export default async function GuestViewPage({ params }: PageProps) {
     const supabase = createAdminClient();
     guestToken = await GuestTokenService.getTokenByToken(
       token,
-      supabase as any
+      supabase as unknown as SupabaseClient
     );
     if (guestToken) {
       isArchived = await GuestTokenService.isTokenArchived(
         token,
-        supabase as any
+        supabase as unknown as SupabaseClient
       );
     }
   } catch {

@@ -9,7 +9,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { GuestTokenService } from "@/lib/services/guest-token-service";
+import {
+  GuestTokenService,
+  type SupabaseClient,
+} from "@/lib/services/guest-token-service";
 
 // ============================================
 // GET — Bestehenden Token laden
@@ -93,9 +96,15 @@ export async function POST(request: NextRequest) {
 
     let tokenData;
     if (action === "rotate") {
-      tokenData = await GuestTokenService.rotateToken(slug, supabase as any);
+      tokenData = await GuestTokenService.rotateToken(
+        slug,
+        supabase as unknown as SupabaseClient
+      );
     } else {
-      tokenData = await GuestTokenService.generateToken(slug, supabase as any);
+      tokenData = await GuestTokenService.generateToken(
+        slug,
+        supabase as unknown as SupabaseClient
+      );
     }
 
     const guestUrl = `/g/${tokenData.token}`;

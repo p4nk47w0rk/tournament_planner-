@@ -10,101 +10,118 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { getSession } from "@/lib/supabase/server";
+import { createAdminClient, getSession } from "@/lib/supabase/server";
+
+function checkAdminRole(session: {
+  user?: { user_metadata?: Record<string, string> };
+}) {
+  const role =
+    (session.user?.user_metadata as Record<string, string>)?.role ?? "user";
+  return role === "super_admin";
+}
 
 export async function POST(request: NextRequest) {
   try {
     const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const role = (session.user?.user_metadata?.role ?? "user") as string;
-    if (role !== "super_admin") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    if (!session) return json({ error: "Unauthorized" }, 401);
+    if (!checkAdminRole(session)) return json({ error: "Forbidden" }, 403);
 
     const { id } = await request.json();
-    if (!id) {
-      return NextResponse.json(
-        { error: "Request ID is required" },
-        { status: 400 }
-      );
-    }
+    if (!id) return json({ error: "Request ID is required" }, 400);
 
     const supabase = createAdminClient();
-
-    // Get the request
-    const { data: req, error: fetchError } = await supabase
-      .from("activation_requests")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    if (fetchError || !req) {
-      return NextResponse.json({ error: "Request not found" }, { status: 404 });
-    }
-
-    if (req.status !== "pending") {
-      return NextResponse.json(
-        { error: `Request already ${req.status}` },
-        { status: 400 }
+    const reqOrError = await getPendingRequest(supabase, id);
+    if ("notFound" in reqOrError)
+      return json({ error: "Request not found" }, 404);
+    if ("alreadyStatus" in reqOrError)
+      return json(
+        { error: `Request already ${reqOrError.alreadyStatus}` },
+        400
       );
-    }
 
-    // Update to approved
-    const { error: updateError } = await supabase
-      .from("activation_requests")
-      .update({ status: "approved" })
-      .eq("id", id);
+    await updateRequestStatus(supabase, id, "approved");
 
-    if (updateError) {
-      console.error("Update error:", updateError.message);
-      return NextResponse.json(
-        { error: "Failed to approve request" },
-        { status: 500 }
-      );
-    }
-
-    // Generate a magic link for the user
-    // This creates a user and sends a password reset email
-    const { data: linkData, error: linkError } =
-      await supabase.auth.admin.generateLink({
-        email: req.email,
-        type: "magiclink",
-        options: {
-          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "https://bambinicup.vercel.app"}/auth/set-password`,
-        },
-      });
-
-    if (linkError) {
-      console.error("Generate link error:", linkError.message);
-      // If user already exists, still mark as approved
-      // (they probably already have an account from a previous reset)
-      if (linkError.message.includes("User already registered")) {
-        return NextResponse.json({
-          success: true,
-          message: "User already exists — Login-Marker erneut gesendet.",
-        });
-      }
-      return NextResponse.json(
-        { error: "Failed to send magic link: " + linkError.message },
-        { status: 500 }
-      );
-    }
-
-    console.log(`Activation approved for ${req.email} — magic link sent`);
-
-    return NextResponse.json({
-      success: true,
-      message: "Magic-Link an " + req.email + " gesendet.",
-    });
+    const result = await sendMagicLink(reqOrError.email);
+    return result;
   } catch (error) {
     console.error("Approve request failed:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
+    return json({ error: "Internal server error" }, 500);
+  }
+}
+
+interface ActivationRequest {
+  id: string;
+  email: string;
+  status: string;
+}
+
+async function getPendingRequest(
+  supabase: ReturnType<typeof createAdminClient>,
+  id: string
+) {
+  const { data: req, error: fetchError } = await supabase
+    .from("activation_requests")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (fetchError || !req) return { notFound: true as const };
+  if (req.status !== "pending") return { alreadyStatus: req.status as string };
+  return { ...req, status: req.status } as ActivationRequest & {
+    status: "pending";
+  };
+}
+
+async function updateRequestStatus(
+  supabase: ReturnType<typeof createAdminClient>,
+  id: string,
+  status: string
+) {
+  const { error: updateError } = await supabase
+    .from("activation_requests")
+    .update({ status })
+    .eq("id", id);
+
+  if (updateError) {
+    console.error("Update error:", updateError.message);
+    throw new Error("Failed to approve request");
+  }
+}
+
+async function sendMagicLink(email: string): Promise<NextResponse> {
+  const { data: _linkData, error: linkError } =
+    await createAdminClient().auth.admin.generateLink({
+      email,
+      type: "magiclink",
+      options: {
+        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "https://bambinicup.vercel.app"}/auth/set-password`,
+      },
+    });
+
+  if (linkError) {
+    console.error("Generate link error:", linkError.message);
+    if (linkError.message.includes("User already registered")) {
+      return json(
+        {
+          success: true,
+          message: "User already exists — Login-Marker erneut gesendet.",
+        },
+        200
+      );
+    }
+    return json(
+      { error: "Failed to send magic link: " + linkError.message },
+      500
     );
   }
+
+  console.log(`Activation approved for ${email} — magic link sent`);
+  return json(
+    { success: true, message: "Magic-Link an " + email + " gesendet." },
+    200
+  );
+}
+
+function json(body: unknown, status: number): NextResponse {
+  return NextResponse.json(body, { status });
 }

@@ -88,11 +88,9 @@ export default function PlayoffBracket({
             <div
               key={phase.key}
               className={`grid gap-4 ${
-                phase.colSpan === 4
+                phase.colSpan === 4 || phase.colSpan === 2
                   ? "grid-cols-1 sm:grid-cols-2"
-                  : phase.colSpan === 2
-                    ? "grid-cols-1 sm:grid-cols-2"
-                    : "grid-cols-1 max-w-lg mx-auto"
+                  : "grid-cols-1 max-w-lg mx-auto"
               }`}
             >
               {phaseMatches.map((match) => (

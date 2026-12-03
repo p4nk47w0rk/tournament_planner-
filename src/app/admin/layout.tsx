@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/supabase/hooks";
+import Link from "next/link";
 import { useEffect } from "react";
 
 export default function AdminLayout({
@@ -69,7 +69,7 @@ export default function AdminLayout({
                 Aktivierungsanfragen verwalten
               </p>
             </div>
-            <a
+            <Link
               href="/"
               className="text-sm text-slate-stone hover:text-sage dark:hover:text-dark-primary inline-flex items-center gap-1"
             >
@@ -87,7 +87,7 @@ export default function AdminLayout({
                 />
               </svg>
               Zurück
-            </a>
+            </Link>
           </div>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { GoalService } from "@/lib/services/goal-service";
 
 export function useMatchGoals(matchId: number) {
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadGoals = async () => {
