@@ -12,6 +12,40 @@ export function useSupabase() {
   return createClient();
 }
 
+function initLocalSession(
+  setSession: React.Dispatch<
+    React.SetStateAction<import("@supabase/supabase-js").Session | null>
+  >,
+  setLoading: React.Dispatch<React.SetStateAction<boolean>>
+) {
+  if (isLocalDevAuth()) {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("dev") === "logout") {
+      setLoading(false);
+      return;
+    }
+    setSession(getLocalDevSession());
+    setLoading(false);
+  }
+}
+
+function initLocalUser(
+  setUser: React.Dispatch<
+    React.SetStateAction<import("@supabase/supabase-js").User | null>
+  >,
+  setLoading: React.Dispatch<React.SetStateAction<boolean>>
+) {
+  if (isLocalDevAuth()) {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("dev") === "logout") {
+      setLoading(false);
+      return;
+    }
+    setUser(getLocalDevUser());
+    setLoading(false);
+  }
+}
+
 export function useSession() {
   const [session, setSession] = useState<
     import("@supabase/supabase-js").Session | null
@@ -19,19 +53,7 @@ export function useSession() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Local dev: always return mock session
-    // But respect ?dev=logout flag on first mount
-    if (isLocalDevAuth()) {
-      // Check for dev=logout flag from URL
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("dev") === "logout") {
-        setLoading(false);
-        return;
-      }
-      setSession(getLocalDevSession());
-      setLoading(false);
-      return;
-    }
+    initLocalSession(setSession, setLoading);
 
     const supabase = createClient();
 
@@ -59,18 +81,7 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Local dev: always return mock user
-    // But respect ?dev=logout flag on first mount
-    if (isLocalDevAuth()) {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("dev") === "logout") {
-        setLoading(false);
-        return;
-      }
-      setUser(getLocalDevUser());
-      setLoading(false);
-      return;
-    }
+    initLocalUser(setUser, setLoading);
 
     const supabase = createClient();
 
@@ -106,13 +117,10 @@ export function useAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
-    // Local dev: redirect to landing page
     if (isLocalDevAuth()) {
-      // Clear any Supabase cookies
       document.cookie = "sb-access-token-0=; path=/; max-age=0";
       document.cookie = "sb-refresh-token-0=; path=/; max-age=0";
       document.cookie = "sb-auth-token=; path=/; max-age=0";
-      // Force full reload with dev=logout flag
       window.location.href = "/?dev=logout";
       return;
     }
@@ -123,12 +131,9 @@ export function useAuth() {
   }, []);
 
   const isLoading = sessionLoading || userLoading;
-
   const isAuthenticated = !!session;
-
   const role = user?.user_metadata?.role as
     "super_admin" | "admin" | "user" | undefined;
-
   const isSuperAdmin = role === "super_admin";
 
   return {
