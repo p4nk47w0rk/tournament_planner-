@@ -30,6 +30,14 @@ const PHASES = [
   { key: "bronze", label: "Platz 3", colSpan: 1 },
 ] as const;
 
+function getPhaseButtonClass(hasMatches: boolean, isActive: boolean) {
+  if (!hasMatches) {
+    return "bg-slate-100 dark:bg-muted text-slate-400 text-dark-text-tertiary cursor-not-allowed";
+  }
+  if (isActive) return "bg-[#D97757] text-white";
+  return "bg-slate-100 dark:bg-muted text-slate-600 text-slate-stone hover:bg-slate-200 dark:hover:bg-muted";
+}
+
 export default function PlayoffBracket({
   matches,
   editable,
@@ -61,13 +69,10 @@ export default function PlayoffBracket({
               key={phase.key}
               onClick={() => setActivePhase(phase.key)}
               disabled={!hasMatches}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                !hasMatches
-                  ? "bg-slate-100 dark:bg-muted text-slate-400 text-dark-text-tertiary cursor-not-allowed"
-                  : isActive
-                    ? "bg-[#D97757] text-white"
-                    : "bg-slate-100 dark:bg-muted text-slate-600 text-slate-stone hover:bg-slate-200 dark:hover:bg-muted"
-              }`}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${getPhaseButtonClass(
+                hasMatches,
+                isActive
+              )}`}
             >
               {phase.label}
               {hasLive && (

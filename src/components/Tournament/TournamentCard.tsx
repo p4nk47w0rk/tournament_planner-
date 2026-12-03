@@ -8,6 +8,14 @@ const STATUS_LABELS: Record<Tournament["status"], string> = {
   finished: "Beendet",
 };
 
+function getStatusBadgeClass(status: Tournament["status"]) {
+  if (status === "live")
+    return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+  if (status === "upcoming")
+    return "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300";
+  return "bg-slate-100 text-slate-600 dark:bg-dark-secondary dark:text-dark-text-secondary";
+}
+
 export default function TournamentCard({
   tournament,
 }: {
@@ -21,13 +29,9 @@ export default function TournamentCard({
       {/* Status badge */}
       <div className="flex items-center justify-between mb-4">
         <span
-          className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-            tournament.status === "live"
-              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-              : tournament.status === "upcoming"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                : "bg-slate-100 text-slate-600 dark:bg-dark-secondary dark:text-dark-text-secondary"
-          }`}
+          className={`px-2.5 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(
+            tournament.status
+          )}`}
         >
           {STATUS_LABELS[tournament.status]}
         </span>
