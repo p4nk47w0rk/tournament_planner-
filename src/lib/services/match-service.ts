@@ -9,6 +9,46 @@ import { createClient } from "@/lib/supabase/client";
 import type { Match, MatchDbRow } from "@/lib/types";
 import { INITIAL_MATCHES } from "@/lib/tournament-data";
 
+/**
+ * Aggregate goal counts per match from goals data.
+ */
+function aggregateGoalCounts(
+  goalsData: Array<{ match_id: number; team: string }>
+): Map<number, Record<string, number>> {
+  const goalCounts = new Map<number, Record<string, number>>();
+
+  for (const g of goalsData) {
+    if (!goalCounts.has(g.match_id)) {
+      goalCounts.set(g.match_id, {});
+    }
+    const counts = goalCounts.get(g.match_id)!;
+    counts[g.team] = (counts[g.team] ?? 0) + 1;
+  }
+
+  return goalCounts;
+}
+
+/**
+ * Calculate scores from goal counts when both scores are null.
+ */
+function calculateScores(
+  row: MatchDbRow,
+  goalCounts: Map<number, Record<string, number>>
+): { homeScore: number | null; awayScore: number | null } {
+  let homeScore = row.home_score;
+  let awayScore = row.away_score;
+
+  if (homeScore === null && awayScore === null) {
+    const counts = goalCounts.get(row.id);
+    if (counts) {
+      homeScore = counts[row.home_team] ?? 0;
+      awayScore = counts[row.away_team] ?? 0;
+    }
+  }
+
+  return { homeScore, awayScore };
+}
+
 export class MatchService {
   /**
    * Map Supabase row to Match interface — pure function
@@ -69,30 +109,14 @@ export class MatchService {
         .order("match_id");
 
       // Aggregate goal counts per match per team
-      const goalCounts = new Map<number, Record<string, number>>();
-      if (!goalsError && goalsData) {
-        for (const g of goalsData) {
-          if (!goalCounts.has(g.match_id)) {
-            goalCounts.set(g.match_id, {});
-          }
-          const counts = goalCounts.get(g.match_id)!;
-          counts[g.team] = (counts[g.team] ?? 0) + 1;
-        }
-      }
+      const goalCounts =
+        goalsError || !goalsData
+          ? new Map<number, Record<string, number>>()
+          : aggregateGoalCounts(goalsData);
 
       // Map rows to Match objects, deriving scores from goals if needed
       return matchesData.map((row) => {
-        let homeScore = row.home_score;
-        let awayScore = row.away_score;
-
-        // If scores are null but goals exist, calculate from goals
-        if (homeScore === null && awayScore === null) {
-          const counts = goalCounts.get(row.id);
-          if (counts) {
-            homeScore = counts[row.home_team] ?? 0;
-            awayScore = counts[row.away_team] ?? 0;
-          }
-        }
+        const { homeScore, awayScore } = calculateScores(row, goalCounts);
 
         return this.mapToMatch({
           ...row,
