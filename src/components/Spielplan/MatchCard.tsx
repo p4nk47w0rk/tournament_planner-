@@ -88,10 +88,10 @@ export default function MatchCard({
           </span>
         </div>
         <span
-          className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+          className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
             status === "finished"
-              ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-              : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+              ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+              : "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"
           }`}
         >
           {status === "finished" ? t("finished") : t("upcoming")}
@@ -170,29 +170,24 @@ export default function MatchCard({
 // ============================================
 
 function TeamBadge({ team }: { team?: Team }) {
+  const [imageErrored, setImageErrored] = useState(false);
+
   if (!team) {
     return (
       <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-dark-secondary shrink-0" />
     );
   }
 
-  if (team.logo) {
+  if (team.logo && !imageErrored) {
     return (
       <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0">
         <img
           src={team.logo}
           alt={`${team.shortName} Logo`}
           className="w-8 h-8 object-cover"
-          onError={(e) => {
-            const target = e.target as HTMLImageElement;
-            target.style.display = "none";
-          }}
+          onError={() => setImageErrored(true)}
+          loading="lazy"
         />
-        <div
-          className={`absolute inset-0 w-8 h-8 rounded-lg bg-gradient-to-br ${team.color} text-white flex items-center justify-center text-xs font-bold`}
-        >
-          {team.shortName}
-        </div>
       </div>
     );
   }

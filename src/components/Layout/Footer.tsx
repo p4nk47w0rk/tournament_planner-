@@ -3,17 +3,19 @@
 import { TPWordmarkLight, TPWordmarkDark } from "../Shared/BrandSVGs";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export default function Footer() {
   const [isDark, setIsDark] = useState(false);
   const { resolvedTheme } = useTheme();
+  const t = useTranslations("nav");
 
   useEffect(() => {
     setIsDark(resolvedTheme === "dark");
   }, [resolvedTheme]);
 
   return (
-    <footer className="border-t border-slate-hairline dark:border-slate-hairline mt-auto">
+    <footer className="border-t border-slate-200 dark:border-slate-700 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Branding row */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-6">
@@ -25,18 +27,18 @@ export default function Footer() {
         </div>
 
         {/* Links row */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-sm text-slate-stone">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-sm text-slate-stone dark:text-slate-400">
           <a
             href="/impressum"
             className="hover:text-sage dark:hover:text-dark-primary transition-colors"
           >
-            Impressum
+            {t("imprint") || "Impressum"}
           </a>
           <a
             href="/datenschutz"
             className="hover:text-sage dark:hover:text-dark-primary transition-colors"
           >
-            Datenschutz
+            {t("privacy") || "Datenschutz"}
           </a>
         </div>
       </div>

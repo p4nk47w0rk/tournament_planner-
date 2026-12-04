@@ -23,10 +23,10 @@ export default function TournamentCard({
         <span
           className={`px-2.5 py-1 rounded-full text-xs font-medium ${
             tournament.status === "live"
-              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+              ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
               : tournament.status === "upcoming"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                : "bg-slate-100 text-slate-600 dark:bg-dark-secondary dark:text-dark-text-secondary"
+                ? "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+                : "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200"
           }`}
         >
           {STATUS_LABELS[tournament.status]}

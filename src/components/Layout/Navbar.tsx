@@ -4,18 +4,18 @@ import { useEffect, useState } from "react";
 import ThemeToggle from "../Shared/ThemeToggle";
 import LocaleSwitcher from "../Shared/LocaleSwitcher";
 import { useAuth } from "@/lib/supabase/hooks";
-import { useEditMode } from "@/lib/edit-mode-context";
+import { useTranslations } from "next-intl";
 
 export default function Navbar() {
-  const { user, isAuthenticated, isLoading, signOut } = useAuth();
-  const { editable, toggle: toggleEditMode } = useEditMode();
+  const { user, isAuthenticated, isLoading, signOut, role, isSuperAdmin } =
+    useAuth();
+  const t = useTranslations("nav");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userInitial = user?.email?.charAt(0).toUpperCase() ?? "T";
 
   const handleLogout = async () => {
     await signOut();
-    localStorage.removeItem("edit-mode");
     setUserMenuOpen(false);
   };
 
@@ -45,9 +45,15 @@ export default function Navbar() {
             </span>
           </a>
 
-          {/* Desktop Nav Items — global only */}
+          {/* Desktop Nav Items */}
           <div className="hidden md:flex items-center gap-1">
-            <NavItem href="/" label="Home" />
+            <NavItem href="/" label={t("home")} />
+            {isAuthenticated && (
+              <>
+                <NavItem href="/turniere" label={t("myTournaments")} />
+                <NavItem href="/neues-turnier" label={t("newTournament")} />
+              </>
+            )}
           </div>
 
           {/* Right side: Auth + Locale + Theme */}
@@ -97,17 +103,20 @@ export default function Navbar() {
                         <p className="text-sm font-medium text-slate-ink dark:text-dark-text truncate">
                           {user.email}
                         </p>
+                        {role && (
+                          <p className="text-xs text-slate-400 dark:text-dark-text-tertiary mt-0.5">
+                            Rolle: {role}
+                          </p>
+                        )}
                       </div>
-                      <button
-                        onClick={toggleEditMode}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                          editable
-                            ? "text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20"
-                            : "text-slate-700 dark:text-dark-text hover:bg-slate-50 dark:hover:bg-dark-secondary"
-                        }`}
-                      >
-                        {editable ? "✏️ Edit-Mode: AN" : "👁 View-Mode"}
-                      </button>
+                      {isSuperAdmin && (
+                        <a
+                          href="/admin/activation-requests"
+                          className="block px-4 py-2 text-sm text-slate-700 dark:text-dark-text hover:bg-slate-50 dark:hover:bg-dark-secondary transition-colors"
+                        >
+                          Admin-Panel
+                        </a>
+                      )}
                       <button
                         onClick={handleLogout}
                         className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -123,7 +132,7 @@ export default function Navbar() {
                 href="/login"
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-[#D97757] text-white hover:bg-[#c46649] transition-colors"
               >
-                Login
+                {t("login")}
               </a>
             )}
 
@@ -167,7 +176,17 @@ export default function Navbar() {
         {mobileMenuOpen && (
           <div className="md:hidden pb-4">
             <div className="flex flex-col gap-1">
-              <NavItem href="/" label="Home" mobile />
+              <NavItem href="/" label={t("home")} mobile />
+              {isAuthenticated && (
+                <>
+                  <NavItem href="/turniere" label={t("myTournaments")} mobile />
+                  <NavItem
+                    href="/neues-turnier"
+                    label={t("newTournament")}
+                    mobile
+                  />
+                </>
+              )}
             </div>
           </div>
         )}

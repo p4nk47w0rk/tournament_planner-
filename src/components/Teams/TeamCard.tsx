@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { type Team } from "@/lib/types";
 import Link from "next/link";
@@ -54,6 +55,8 @@ function CardContent({
   t: ReturnType<typeof useTranslations>;
   leagueShort: string;
 }) {
+  const [logoError, setLogoError] = useState(false);
+
   return (
     <div
       className={`
@@ -86,7 +89,11 @@ function CardContent({
       <div className="flex-1 flex flex-col items-center justify-center px-4 pb-2">
         {/* Logo / Initials */}
         <div className="mb-2.5">
-          {team.logo ? <TeamLogo team={team} /> : <TeamInitials team={team} />}
+          {team.logo && !logoError ? (
+            <TeamLogo team={team} onError={() => setLogoError(true)} />
+          ) : (
+            <TeamInitials team={team} />
+          )}
         </div>
 
         {/* Team Name */}
@@ -111,7 +118,7 @@ function CardContent({
   );
 }
 
-function TeamLogo({ team }: { team: Team }) {
+function TeamLogo({ team, onError }: { team: Team; onError?: () => void }) {
   return (
     <div className="w-16 h-16 flex items-center justify-center bg-white/90 dark:bg-white/80 rounded-xl p-2 shadow-lg backdrop-blur-sm group-hover:scale-110 transition-transform duration-300">
       <img
@@ -119,6 +126,7 @@ function TeamLogo({ team }: { team: Team }) {
         alt={`${team.name} Logo`}
         className="w-full h-full object-contain"
         loading="lazy"
+        onError={() => onError?.()}
       />
     </div>
   );
