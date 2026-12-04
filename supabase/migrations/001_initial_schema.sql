@@ -197,7 +197,8 @@ INSERT INTO matches (match_no, time, pitch, group_name, phase, home_team, away_t
   (14, '10:45', 'B', 'B', 'group', 'Šluknov A', 'Česká Lípa B', 'scheduled'),
   (16, '11:00', 'B', 'B', 'group', 'Neusalza', 'Union Děčín', 'scheduled'),
   (18, '11:15', 'B', 'B', 'group', 'SFA Jiřetín', 'Česká Lípa B', 'scheduled'),
-  (20, '11:30', 'B', 'B', 'group', 'Union Děčín', 'Šluknov A', 'scheduled');
+  (20, '11:30', 'B', 'B', 'group', 'Union Děčín', 'Šluknov A', 'scheduled')
+ON CONFLICT (match_no) DO NOTHING;
 
 -- ============================================
 -- Seed data: Initialize standings with zeros
