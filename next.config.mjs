@@ -1,9 +1,17 @@
 import createNextIntlPlugin from "next-intl/plugin";
+import fs from "fs";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
 
 const withNextIntl = createNextIntlPlugin();
 
 // Build-time metadata
-const version = require("./package.json").version;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const pkg = JSON.parse(
+  fs.readFileSync(join(__dirname, "package.json"), "utf8")
+);
+const version = pkg.version;
 const commitSha = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
 const buildTime = new Date().toISOString();
 
