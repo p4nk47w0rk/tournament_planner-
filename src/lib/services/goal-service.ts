@@ -51,7 +51,7 @@ export class GoalService {
   }
 
   /**
-   * Add a goal to a match
+   * Add a goal to a match and update match score
    */
   static async addGoal(
     matchId: number,
@@ -62,6 +62,7 @@ export class GoalService {
     const supabase = createClient();
     const data = this.normalizeGoalData(matchId, team, minute, player);
 
+    // Insert goal
     const { data: result, error } = await supabase
       .from("goals")
       .insert(data)
@@ -70,6 +71,36 @@ export class GoalService {
 
     if (error) throw error;
     if (!result) throw new Error("Goal created but no data returned");
+
+    // Recalculate match scores from goals
+    const { data: goals } = await supabase
+      .from("goals")
+      .select("team")
+      .eq("match_id", matchId);
+
+    const { data: match, error: matchError } = await supabase
+      .from("matches")
+      .select("home_team, away_team")
+      .eq("id", matchId)
+      .single();
+
+    if (matchError) throw matchError;
+
+    const homeCount = (goals ?? []).filter(
+      (g) => g.team === match.home_team
+    ).length;
+    const awayCount = (goals ?? []).filter(
+      (g) => g.team === match.away_team
+    ).length;
+
+    await supabase
+      .from("matches")
+      .update({
+        home_score: homeCount,
+        away_score: awayCount,
+        status: "live",
+      })
+      .eq("id", matchId);
 
     return this.mapToGoal(result);
   }

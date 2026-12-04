@@ -1,3 +1,9 @@
+## Repo Info
+
+- **Remote:** `https://github.com/p4nk47w0rk/tournament_planner-`
+- **Branch target:** `main`
+- **NEVER work on `main` directly — always feature branch!**
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

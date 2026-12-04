@@ -50,16 +50,56 @@ export class MatchService {
   static async getAllMatches(): Promise<Match[]> {
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
+
+      // Load matches
+      const { data: matchesData, error: matchesError } = await supabase
         .from("matches")
         .select("*")
         .order("match_no", { ascending: true });
 
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        return data.map((row) => this.mapToMatch(row));
+      if (matchesError) throw matchesError;
+      if (!matchesData || matchesData.length === 0) {
+        return INITIAL_MATCHES;
       }
+
+      // Load all goals at once (one DB round-trip)
+      const { data: goalsData, error: goalsError } = await supabase
+        .from("goals")
+        .select("match_id, team")
+        .order("match_id");
+
+      // Aggregate goal counts per match per team
+      const goalCounts = new Map<number, Record<string, number>>();
+      if (!goalsError && goalsData) {
+        for (const g of goalsData) {
+          if (!goalCounts.has(g.match_id)) {
+            goalCounts.set(g.match_id, {});
+          }
+          const counts = goalCounts.get(g.match_id)!;
+          counts[g.team] = (counts[g.team] ?? 0) + 1;
+        }
+      }
+
+      // Map rows to Match objects, deriving scores from goals if needed
+      return matchesData.map((row) => {
+        let homeScore = row.home_score;
+        let awayScore = row.away_score;
+
+        // If scores are null but goals exist, calculate from goals
+        if (homeScore === null && awayScore === null) {
+          const counts = goalCounts.get(row.id);
+          if (counts) {
+            homeScore = counts[row.home_team] ?? 0;
+            awayScore = counts[row.away_team] ?? 0;
+          }
+        }
+
+        return this.mapToMatch({
+          ...row,
+          home_score: homeScore,
+          away_score: awayScore,
+        });
+      });
     } catch (err) {
       console.warn(
         "Failed to fetch matches from Supabase, using static data:",
