@@ -9,30 +9,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GoalService } from "@/lib/services/goal-service";
 import type { GoalDbRow } from "@/lib/types";
 
-// Fluent Query Builder Mock — simuliert Supabases .select().eq().order() etc.
-function createQueryBuilder(result: {
-  data: unknown | null;
-  error: unknown | null;
-}) {
-  // delete returns a chainable for .eq() call, then .eq() returns resolved result
-  const deleteChain = {
-    eq: vi.fn().mockResolvedValue(result),
-  };
-
-  const chainable = {
-    order: vi.fn().mockResolvedValue(result),
-    eq: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-    single: vi.fn().mockResolvedValue(result),
-    insert: vi.fn().mockReturnThis(),
-    delete: vi.fn().mockReturnValueOnce(deleteChain),
-  } as const;
-  return chainable;
-}
-
 // Supabase client mock
 const mockSupabase = {
-  from: vi.fn(() => createQueryBuilder({ data: null, error: null })),
+  from: vi.fn(),
   channel: vi.fn(() => ({
     on: vi.fn().mockReturnThis(),
     subscribe: vi.fn(),
@@ -43,13 +22,42 @@ vi.mock("@/lib/supabase/client", () => ({
   createClient: () => mockSupabase,
 }));
 
+// Helper: create a chainable mock query builder
+// In Supabase: .eq() returns chainable, .order() returns result, .delete() returns chain with .eq()
+function makeChain(result: { data: unknown | null; error: unknown | null }) {
+  const deleteChain: Record<string, unknown> = {
+    eq: vi.fn().mockImplementation((_col: string, _val: unknown) => {
+      return {
+        then: (onFulfilled: any) => Promise.resolve(result).then(onFulfilled),
+      };
+    }),
+  };
+
+  const chain: Record<string, unknown> = {
+    order: vi.fn().mockResolvedValue(result),
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue(result),
+    insert: vi.fn().mockReturnThis(),
+    update: vi.fn().mockReturnThis(),
+    delete: vi.fn().mockReturnValue(deleteChain),
+  };
+  // eq() returns chainable (thenable) that resolves to result when awaited
+  chain.eq = vi.fn().mockImplementation((_col: string, _val: unknown) => {
+    return {
+      ...chain,
+      then: (onFulfilled: any) => Promise.resolve(result).then(onFulfilled),
+    };
+  });
+  return chain;
+}
+
 describe("GoalService integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   describe("addGoal", () => {
-    it("should add a goal and return it", async () => {
+    it("should add a goal and update match score", async () => {
       const mockRow: GoalDbRow = {
         id: 100,
         match_id: 5,
@@ -58,13 +66,39 @@ describe("GoalService integration", () => {
         player: "Kuba",
         created_at: "2024-01-15T10:42:00Z",
       };
+      const mockMatch = { home_team: "Varnsdorf", away_team: "Šluknov B" };
+      const goalsResult = {
+        data: [{ team: "Varnsdorf" }, { team: "Šluknov B" }],
+        error: null,
+      };
+      const matchResult = { data: mockMatch, error: null };
 
-      const chain = createQueryBuilder({ data: mockRow, error: null });
-      chain.insert.mockReturnValueOnce(chain);
-      chain.select.mockReturnValueOnce(chain);
-      chain.single.mockResolvedValueOnce({ data: mockRow, error: null });
+      const insertChain = makeChain({ data: mockRow, error: null });
+      const goalsChain = makeChain(goalsResult);
+      const matchChain = makeChain(matchResult);
+      const updateChain = makeChain({ data: null, error: null });
 
-      mockSupabase.from.mockReturnValueOnce(chain);
+      // Setup .then on eq to return chainable
+      const goalsChainWithEq = goalsChain as Record<string, unknown>;
+      goalsChainWithEq.eq = vi.fn().mockImplementation(() => ({
+        ...goalsChain,
+        then: (fn: any) => Promise.resolve(goalsResult).then(fn),
+      }));
+
+      const matchChainWithEq = matchChain as Record<string, unknown>;
+      matchChainWithEq.eq = vi.fn().mockImplementation(() => ({
+        ...matchChain,
+        then: (fn: any) => Promise.resolve(matchResult).then(fn),
+      }));
+
+      let callNum = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        callNum++;
+        if (callNum === 1) return insertChain; // insert
+        if (callNum === 2) return goalsChainWithEq; // select goals
+        if (callNum === 3) return matchChainWithEq; // select match
+        return updateChain; // update
+      });
 
       const goal = await GoalService.addGoal(5, "Varnsdorf", "42", "Kuba");
 
@@ -73,6 +107,11 @@ describe("GoalService integration", () => {
       expect(goal.team).toBe("Varnsdorf");
       expect(goal.minute).toBe("42");
       expect(goal.player).toBe("Kuba");
+      expect(updateChain.update).toHaveBeenCalledWith({
+        home_score: 1,
+        away_score: 1,
+        status: "live",
+      });
     });
 
     it("should normalize empty minute to null", async () => {
@@ -84,26 +123,56 @@ describe("GoalService integration", () => {
         player: null,
         created_at: "2024-01-15T10:50:00Z",
       };
+      const mockMatch = { home_team: "Varnsdorf", away_team: "Šluknov B" };
 
-      const chain = createQueryBuilder({ data: mockRow, error: null });
-      chain.insert.mockReturnValueOnce(chain);
-      chain.select.mockReturnValueOnce(chain);
-      chain.single.mockResolvedValueOnce({ data: mockRow, error: null });
+      const insertChain = makeChain({ data: mockRow, error: null });
+      const goalsChain = makeChain({
+        data: [{ team: "Šluknov B" }],
+        error: null,
+      });
+      const matchChain = makeChain({ data: mockMatch, error: null });
+      const updateChain = makeChain({ data: null, error: null });
 
-      mockSupabase.from.mockReturnValueOnce(chain);
+      const goalsChainWithEq = goalsChain as Record<string, unknown>;
+      goalsChainWithEq.eq = vi.fn().mockImplementation(() => ({
+        ...goalsChain,
+        then: (fn: any) =>
+          Promise.resolve({ data: [{ team: "Šluknov B" }], error: null }).then(
+            fn
+          ),
+      }));
+
+      const matchChainWithEq = matchChain as Record<string, unknown>;
+      matchChainWithEq.eq = vi.fn().mockImplementation(() => ({
+        ...matchChain,
+        then: (fn: any) =>
+          Promise.resolve({ data: mockMatch, error: null }).then(fn),
+      }));
+
+      let callNum = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        callNum++;
+        if (callNum === 1) return insertChain;
+        if (callNum === 2) return goalsChainWithEq;
+        if (callNum === 3) return matchChainWithEq;
+        return updateChain;
+      });
 
       const goal = await GoalService.addGoal(5, "Šluknov B");
       expect(goal.minute).toBe(null);
       expect(goal.player).toBe(null);
+      expect(updateChain.update).toHaveBeenCalledWith({
+        home_score: 0,
+        away_score: 1,
+        status: "live",
+      });
     });
 
-    it("should throw when Supabase returns error", async () => {
-      const chain = createQueryBuilder({
+    it("should throw when Supabase insert returns error", async () => {
+      const chain = makeChain({
         data: null,
         error: new Error("Insert failed"),
       });
-      chain.insert.mockReturnValueOnce(chain);
-      chain.select.mockReturnValueOnce(chain);
 
       mockSupabase.from.mockReturnValueOnce(chain);
 
@@ -113,7 +182,7 @@ describe("GoalService integration", () => {
     });
 
     it("should throw when no data returned", async () => {
-      const chain = createQueryBuilder({ data: null, error: null });
+      const chain = makeChain({ data: null, error: null }) as any;
       chain.insert.mockReturnValueOnce(chain);
       chain.select.mockReturnValueOnce(chain);
       chain.single.mockResolvedValueOnce({ data: null, error: null });
@@ -147,23 +216,19 @@ describe("GoalService integration", () => {
         },
       ];
 
-      const chain = createQueryBuilder({ data: mockRows, error: null });
-      chain.select.mockReturnValueOnce(chain);
-      chain.eq.mockReturnValueOnce(chain);
+      const chain = makeChain({ data: mockRows, error: null });
 
       mockSupabase.from.mockReturnValueOnce(chain);
 
       const goals = await GoalService.getGoals(5);
 
       expect(goals).toHaveLength(2);
-      expect(goals[0].id).toBe(3); // earliest first
+      expect(goals[0].id).toBe(3);
       expect(goals[1].id).toBe(1);
     });
 
     it("should return empty array when no goals found", async () => {
-      const chain = createQueryBuilder({ data: null, error: null });
-      chain.select.mockReturnValueOnce(chain);
-      chain.eq.mockReturnValueOnce(chain);
+      const chain = makeChain({ data: null, error: null });
 
       mockSupabase.from.mockReturnValueOnce(chain);
 
@@ -172,12 +237,10 @@ describe("GoalService integration", () => {
     });
 
     it("should throw when Supabase returns error", async () => {
-      const chain = createQueryBuilder({
+      const chain = makeChain({
         data: null,
         error: new Error("Select failed"),
       });
-      chain.select.mockReturnValueOnce(chain);
-      chain.eq.mockReturnValueOnce(chain);
 
       mockSupabase.from.mockReturnValueOnce(chain);
 
@@ -187,17 +250,20 @@ describe("GoalService integration", () => {
 
   describe("removeGoal", () => {
     it("should delete a goal", async () => {
-      mockSupabase.from.mockReturnValueOnce(
-        createQueryBuilder({ data: null, error: null })
-      );
+      const chain = makeChain({ data: null, error: null });
+
+      mockSupabase.from.mockReturnValueOnce(chain);
 
       await expect(GoalService.removeGoal(1)).resolves.toBeUndefined();
     });
 
     it("should throw when deletion fails", async () => {
-      mockSupabase.from.mockReturnValueOnce(
-        createQueryBuilder({ data: null, error: new Error("Delete failed") })
-      );
+      const chain = makeChain({
+        data: null,
+        error: new Error("Delete failed"),
+      });
+
+      mockSupabase.from.mockReturnValueOnce(chain);
 
       await expect(GoalService.removeGoal(1)).rejects.toThrow("Delete failed");
     });

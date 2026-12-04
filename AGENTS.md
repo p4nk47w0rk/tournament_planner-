@@ -1,3 +1,9 @@
+## Repo Info
+
+- **Remote:** `https://github.com/p4nk47w0rk/tournament_planner-`
+- **Branch target:** `main`
+- **NEVER work on `main` directly — always feature branch!**
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
@@ -73,3 +79,39 @@ Alle Änderungen erfolgen auf Feature-/Fix-Branches. Main ist nur für Merge-Com
 - Auf `main` nur Merge-Commits durch PRs
 - Branch-Namen kleingeschrieben, Bindestriche statt Unterstriche
 - Beschreibung im Branch-Namen knapp und prägnant
+
+## Agentic Loops: Autonomes Arbeiten bis zur Fertigstellung
+
+**Grundsatz:** Bearbeitung von Aufgaben eigenständig und iterativ — bis sie vollständig und korrekt sind, nicht bis die erste Ausgabe fertig ist.
+
+### Der Loop
+
+```
+Aufgabe erhalten → Plan erstellen → Tools & Skills nutzen → Ergebnis prüfen
+       ←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←←
+```
+
+1. **Plan:** Zerlege die Aufgabe in konkrete, überprüfbare Schritte.
+2. **Ausführen:** Nutze alle verfügbaren Tools (`read`, `edit`, `bash`, `glob`, `grep`, `websearch`, `webfetch`, Subagents) und Skills (`/tdd`, `/code-review`, `/diagnose` usw.).
+3. **Validieren:** Prüfe das Ergebnis aktiv gegen die Vorgabe — Tests laufen? Lint clean? Spec eingehalten? Branch-Convention beachtet?
+4. **Korrektur:** Falls etwas fehlt oder fehlschlägt: Loop von vorn — nicht beim Nutzer nachfragen, es sei denn, eine Entscheidung ist unumgänglich.
+5. **Fertig:** Erst wenn alle Prüfkriterien erfüllt sind, meldest du die abgeschlossene Arbeit.
+
+### Autonomie-Regeln
+
+- **Kein vorzeitiges Stoppen** — Wenn ein Test fehlschlägt, den Root-Cause finden und beheben, nicht nur melden.
+- **Kein "das sollte funktionieren"** — jedes Ergebnis aktiv verifizieren (`pnpm lint`, `pnpm test`, manuelle Checks).
+- **Web-Recherche ermutigt** — Bei Unsicherheit zu Framework-APIs, Dependencies oder Patterns: `websearch`/`webfetch` nutzen, nicht raten.
+- **Skills laden** — Die im Projekt verfügbaren Skills sind Werkzeuge, nicht Vorschläge. `/tdd` vor jeder Implementierung, `/code-review` vor Abschluss, `/diagnose` bei Fehlern.
+- **Subagents für Parallelisierung** — Breite Exploration, parallele Recherche, unabhängige Tests → Subagents (`@explore`, `@general`, `@scout`) nutzen, um Kontext sauber zu halten.
+- **Iterative Verbesserung** — Wenn die erste Iteration nicht perfekt ist: nachbessern, refaktorisieren, testen, bis es passt.
+
+### Verifikations-Checkliste vor Abschluss
+
+- [ ] Alle Tests grün (`pnpm test`)
+- [ ] Lint clean (`pnpm lint`)
+- [ ] TypeScript strict — keine `any`-Typen
+- [ ] Branch-Convention eingehalten
+- [ ] Spec/Ticket-Anforderungen vollständig umgesetzt
+- [ ] Kein Code in nicht betroffenen Dateien verändert
+- [ ] Commit-Nachrichten konsistent und beschreibend

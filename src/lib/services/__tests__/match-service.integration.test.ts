@@ -214,7 +214,9 @@ describe("MatchService integration", () => {
 
       const unsubscribe = MatchService.subscribeToAll(vi.fn());
 
-      expect(mockSupabase.channel).toHaveBeenCalledWith("all-matches");
+      expect(mockSupabase.channel).toHaveBeenCalledWith(
+        expect.stringMatching(/^all-matches-/)
+      );
       expect(unsubscribe).toBeDefined();
       expect(typeof unsubscribe).toBe("function");
     });
