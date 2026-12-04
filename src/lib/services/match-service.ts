@@ -101,8 +101,10 @@ export class MatchService {
   static subscribeToAll(callback: () => void) {
     const supabase = createClient();
 
+    // Unique channel name per call to avoid "already subscribed" errors on remount
+    const channelId = `all-matches-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const channel = supabase
-      .channel("all-matches")
+      .channel(channelId)
       .on(
         "postgres_changes",
         {
