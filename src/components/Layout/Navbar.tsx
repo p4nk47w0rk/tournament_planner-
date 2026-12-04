@@ -185,9 +185,6 @@ function NavItem({
   label: string;
   mobile?: boolean;
 }) {
-  const pathname =
-    typeof window !== "undefined" ? window.location.pathname : "/";
-  const isActive = pathname === href;
   const baseClass = mobile
     ? "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200"
     : "px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200";
@@ -195,11 +192,7 @@ function NavItem({
   return (
     <a
       href={href}
-      className={`${baseClass} ${
-        isActive
-          ? "bg-[#3B5E4D] text-white"
-          : "text-slate-stone hover:text-slate-ink dark:text-dark-text-secondary dark:hover:text-dark-text hover:bg-sage-mist/50 dark:hover:bg-dark-border"
-      }`}
+      className={`${baseClass} text-slate-stone hover:text-slate-ink dark:text-dark-text-secondary dark:hover:text-dark-text hover:bg-sage-mist/50 dark:hover:bg-dark-border`}
     >
       {label}
     </a>
