@@ -94,6 +94,23 @@ EOF
 
 # ── Docker Postgres starten ───────────────────────────
 start_db() {
+  # Prüfen ob Port 54321 schon belegt ist (z.B. von supabase CLI)
+  if command -v lsof &>/dev/null; then
+    local pid
+    pid=$(lsof -ti :54321 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+      # Prüfen ob's Supabase CLI Container sind
+      if docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^supabase'; then
+        warn "Port 54321 ist bereits belegt (Supabase CLI läuft)."
+        info "Nutze supabase CLI statt docker-compose:"
+        echo "  supabase start    # starten"
+        echo "  supabase stop     # stoppen"
+        echo "  supabase db reset # Migrationen ausführen"
+        return
+      fi
+    fi
+  fi
+
   info "Starte PostgreSQL via Docker Compose..."
   docker compose up -d
 
