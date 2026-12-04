@@ -2,12 +2,13 @@
  * Guest-View Route — /g/[token]
  *
  * Öffentlicher Gast-Zugang zu einem Turnier.
- * Server Component mit dynamischen OG-Tags.
+ * Server Component mit dynamischen OG-Tags + Client Component.
  */
 
 import { type Metadata } from "next";
 import type { Match } from "@/lib/types";
 import { getGuestViewData, type GuestViewData } from "../_guest-view-data";
+import GuestViewClient from "./client";
 
 // ============================================
 // Dynamic OG-Tags
@@ -93,56 +94,6 @@ function ExpiredView({ tournamentSlug }: { tournamentSlug: string }) {
 }
 
 // ============================================
-// Guest View
-// ============================================
-
-function GuestView({
-  tournamentSlug,
-  matches,
-}: {
-  tournamentSlug: string;
-  matches: Match[];
-}) {
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-lg mx-auto p-4">
-        <header className="mb-6 text-center">
-          <h1 className="text-xl font-bold text-slate-900 capitalize">
-            {tournamentSlug.replace(/-/g, " ")}
-          </h1>
-          <p className="text-sm text-slate-500">Live Ergebnisse</p>
-        </header>
-        <main>
-          {matches.map((match) => (
-            <div
-              key={match.id}
-              className="bg-white rounded-lg shadow-sm p-4 mb-3"
-            >
-              <div className="flex justify-between items-center">
-                <div className="flex-1 text-right pr-4">
-                  <span className="font-medium">{match.homeTeam}</span>
-                </div>
-                <div className="w-16 text-center">
-                  <span className="text-sm text-slate-500">{match.time}</span>
-                </div>
-                <div className="flex-1 pl-4">
-                  <span className="font-medium">{match.awayTeam}</span>
-                </div>
-              </div>
-              <div className="text-center mt-2">
-                <span className="text-lg font-bold">
-                  {match.homeScore ?? "-"} : {match.awayScore ?? "-"}
-                </span>
-              </div>
-            </div>
-          ))}
-        </main>
-      </div>
-    </div>
-  );
-}
-
-// ============================================
 // Server Component
 // ============================================
 
@@ -160,11 +111,6 @@ export default async function GuestViewPage({
     case "expired":
       return <ExpiredView tournamentSlug={data.tournamentSlug} />;
     case "ok":
-      return (
-        <GuestView
-          tournamentSlug={data.tournamentSlug}
-          matches={data.matches}
-        />
-      );
+      return <GuestViewClient token={data.token} />;
   }
 }
