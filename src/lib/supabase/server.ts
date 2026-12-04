@@ -52,14 +52,36 @@ export function createAdminClient() {
 
 /**
  * Local-Dev-Auth: Wenn LOCAL_DEV_EMAIL + LOCAL_DEV_PASSWORD gesetzt sind,
- * geben wir immer einen gültigen Session-Zustand zurück — unabhängig davon,
- * ob Supabase erreichbar ist. So hat man local immer einen eingeloggt Zustand.
+ * geben wir eine gültige Session zurück — NUR wenn ein Mock-Session-Cookie
+ * im Request vorhanden ist (sonst Landing Page).
+ *
+ * Logout-Flag: Das Cookie `local_dev_logged_out=true` sperrt die
+ * Local-Dev-Session (persistiert über Page-Navigationen hinweg).
+ *
+ * Login-Flow in Local-Dev:
+ *   1. Start → kein Session-Cookie → Landing Page
+ *   2. /login Formular → Submit → Client setzt Mock-Cookie → /refresh
+ *   3. / zeigt Dashboard (Mock-Cookie vorhanden)
  */
-function getLocalDevSession() {
+async function getLocalDevSession() {
   const email = process.env.LOCAL_DEV_EMAIL;
   const password = process.env.LOCAL_DEV_PASSWORD;
 
   if (!email || !password) return null;
+
+  const cookieStore = await cookies();
+  const loggedOut = cookieStore.get("local_dev_logged_out");
+
+  // Explizit ausgeloggt
+  if (loggedOut?.value === "true") return null;
+
+  // Prüfen ob ein Mock-Session-Cookie gesetzt ist (Cookie-WERT enthält "local-mock-jwt")
+  const hasMockSession = cookieStore
+    .getAll()
+    .some((c) => c.value.includes("local-mock-jwt"));
+
+  // Nur wenn Mock-Cookie existiert → Session
+  if (!hasMockSession) return null;
 
   /**
    * Next.js 16 blockiert Date.now() während Prerendering.
@@ -75,8 +97,8 @@ function getLocalDevSession() {
     user: {
       id: "local-dev-user",
       email,
-      app_metadata: {},
-      user_metadata: {},
+      app_metadata: {} as Record<string, unknown>,
+      user_metadata: {} as Record<string, unknown>,
       aud: "authenticated",
       created_at: "2025-01-01T00:00:00.000Z",
     },
@@ -90,10 +112,12 @@ function getLocalDevSession() {
 }
 
 export async function getSession() {
-  // Local dev: always return a mock session
+  // Local dev: only return mock session if explicitly logged in
+  // (via login form that sets mock cookies)
   if (process.env.LOCAL_DEV_EMAIL && process.env.LOCAL_DEV_PASSWORD) {
-    const localSession = getLocalDevSession();
-    if (localSession) return localSession as any;
+    const localSession = await getLocalDevSession();
+    // NEVER fall through to Supabase in local dev mode
+    return localSession as any;
   }
 
   const supabase = await createClient();
@@ -104,8 +128,12 @@ export async function getSession() {
 }
 
 export async function getUser() {
-  const localSession = getLocalDevSession();
-  if (localSession?.user) return localSession.user as any;
+  // Local dev: either return mock user OR skip Supabase entirely
+  if (process.env.LOCAL_DEV_EMAIL && process.env.LOCAL_DEV_PASSWORD) {
+    const localSession = await getLocalDevSession();
+    if (localSession?.user) return localSession.user as any;
+    return null;
+  }
 
   const supabase = await createClient();
   const {
