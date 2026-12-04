@@ -12,7 +12,9 @@
     "nextMatch": "Další zápas",
     "playoffs": "Playoff",
     "myTournaments": "Moje turnaje",
-    "newTournament": "Nový turnaj"
+    "newTournament": "Nový turnaj",
+    "imprint": "Impresum",
+    "privacy": "Ochrana osobních údajů"
   },
   "home": {
     "hero": {
@@ -167,6 +169,7 @@
     "groupB": "Skupina B",
     "playoffs": "Playoff",
     "field": "Hřiště",
+    "group": "Skupina",
     "home": "Domácí",
     "away": "Hosté",
     "score": "Výsledek",
@@ -178,7 +181,13 @@
     "enterScore": "Zadat výsledek",
     "save": "Uložit",
     "cancel": "Zrušit",
-    "filter": "Filtr"
+    "filter": "Filtr",
+    "finished": "Ukončeno",
+    "upcoming": "Nadcházející",
+    "goalsLabel": "Góly",
+    "goalEntryTitle": "Gól zadat",
+    "minutePlaceholder": "Minuta (volitelné)",
+    "playerPlaceholder": "Hráč (volitelný)"
   },
   "standings": {
     "title": "Žebříček",

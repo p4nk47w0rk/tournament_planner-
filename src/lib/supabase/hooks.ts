@@ -129,7 +129,7 @@ export function useAuth() {
   const role = user?.user_metadata?.role as
     "super_admin" | "admin" | "user" | undefined;
 
-  const isSuperAdmin = role === "super_admin";
+  const isSuperAdmin = role === "super_admin" || isLocalDevAuth();
 
   return {
     session,

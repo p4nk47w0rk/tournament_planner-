@@ -12,7 +12,9 @@
     "nextMatch": "Nächstes Spiel",
     "playoffs": "Playoffs",
     "myTournaments": "Meine Turniere",
-    "newTournament": "Neues Turnier"
+    "newTournament": "Neues Turnier",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz"
   },
   "home": {
     "hero": {
@@ -167,6 +169,7 @@
     "groupB": "Gruppe B",
     "playoffs": "Playoffs",
     "field": "Feld",
+    "group": "Gruppe",
     "home": "Heim",
     "away": "Gast",
     "score": "Ergebnis",
@@ -178,7 +181,13 @@
     "enterScore": "Ergebnis eingeben",
     "save": "Speichern",
     "cancel": "Abbrechen",
-    "filter": "Filter"
+    "filter": "Filter",
+    "finished": "Beendet",
+    "upcoming": "Anstehend",
+    "goalsLabel": "Tore",
+    "goalEntryTitle": "Tor eintragen",
+    "minutePlaceholder": "Minute (optional)",
+    "playerPlaceholder": "Spieler (optional)"
   },
   "standings": {
     "title": "Gruppenstände",

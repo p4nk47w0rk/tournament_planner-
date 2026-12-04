@@ -18,9 +18,24 @@ export default getRequestConfig(async () => {
   // Read locale from cookie, fallback to 'de'
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "de";
 
+  // Supported locales
+  const supportedLocales: string[] = ["de", "cs"];
+  const safeLocale = supportedLocales.includes(locale) ? locale : "de";
+
+  let messages: Record<string, unknown>;
+  try {
+    messages = (await import(`../lib/translations/messages/${safeLocale}.json`))
+      .default;
+  } catch {
+    // Fallback: always load German if the requested locale file is missing
+    console.warn(
+      `Messages for locale "${safeLocale}" not found, falling back to German.`
+    );
+    messages = (await import(`../lib/translations/messages/de.json`)).default;
+  }
+
   return {
-    locale,
-    messages: (await import(`../lib/translations/messages/${locale}.json`))
-      .default,
+    locale: safeLocale as "de" | "cs",
+    messages,
   };
 });

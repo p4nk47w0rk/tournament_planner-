@@ -107,14 +107,14 @@ export default function Hero() {
         {/* Status */}
         {liveStatus === "finished" && (
           <div className="text-center mb-12">
-            <span className="inline-flex items-center px-4 py-2 rounded-full bg-slate-100 dark:bg-dark-secondary text-sm text-slate-stone dark:text-dark-text-secondary font-medium">
+            <span className="inline-flex items-center px-4 py-2 rounded-full bg-slate-200 dark:bg-slate-700 text-sm text-slate-800 dark:text-slate-200 font-medium">
               {t("hero.status.finished")}
             </span>
           </div>
         )}
         {liveStatus === "live" && (
           <div className="text-center mb-12">
-            <span className="inline-flex items-center px-4 py-2 rounded-full bg-green-100 dark:bg-green-900/30 text-sm text-green-800 dark:text-green-300 font-medium">
+            <span className="inline-flex items-center px-4 py-2 rounded-full bg-emerald-100 dark:bg-emerald-900 text-sm text-emerald-900 dark:text-emerald-100 font-medium">
               {t("hero.status.live")} ⚽
             </span>
           </div>

@@ -8,29 +8,53 @@ import {
   PLAYOFF_MATCHES,
   type Match,
 } from "@/lib/tournament-data";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { MatchService } from "@/lib/services/match-service";
 import { GoalService } from "@/lib/services/goal-service";
+import { useEditMode } from "@/lib/edit-mode-context";
 
 type Tab = "all" | "A" | "B" | "playoffs";
 type FilterTeam = "all" | string;
 
 export default function SchedulePage() {
   const t = useTranslations("schedule");
+  const { editable } = useEditMode();
 
-  // Local state for MVP (static matches)
+  // Load matches from Supabase on mount, with fallback to static data
   const [matches, setMatches] = useState<Match[]>(INITIAL_MATCHES);
   const [_playoffMatches] = useState<Match[]>(PLAYOFF_MATCHES);
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const [filterTeam, setFilterTeam] = useState<FilterTeam>("all");
+  const [loading, setLoading] = useState(true);
 
-  // Check edit mode from localStorage
-  const [editable, setEditable] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("edit-mode") === "true";
-    }
-    return false;
-  });
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const loaded = await MatchService.getAllMatches();
+        if (!cancelled) {
+          setMatches(loaded);
+        }
+      } catch (err) {
+        console.warn("Failed to load matches from Supabase:", err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+
+    // Subscribe to realtime match updates
+    const unsubscribe = MatchService.subscribeToAll(() => {
+      load();
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
 
   // Helper functions
   function updateScoreOptimistic(
@@ -129,20 +153,11 @@ export default function SchedulePage() {
       {/* Page title - only show on tournament sub-pages, not on landing */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <h1 className="text-3xl font-bold text-slate-ink dark:text-dark-text">
-          {t("title")}
+          {loading ? "..." : t("title")}
         </h1>
 
         {/* Edit toggle */}
-        <button
-          onClick={() => setEditable(!editable)}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            editable
-              ? "bg-green-600 text-white"
-              : "bg-slate-100 dark:bg-dark-secondary text-slate-600 dark:text-dark-text-secondary hover:bg-slate-200 dark:hover:bg-dark-border"
-          }`}
-        >
-          {editable ? "✏️ Edit-Mode" : "👁 View-Mode"}
-        </button>
+        <EditToggle />
       </div>
 
       {/* Tabs */}
@@ -187,34 +202,42 @@ export default function SchedulePage() {
         </select>
       </div>
 
-      {/* Playoff Bracket */}
-      {activeTab === "playoffs" && (
-        <PlayoffBracket
-          matches={_playoffMatches}
-          editable={editable}
-          onScoreChange={handleScoreChange}
-          onGoalAdd={handleGoalAdd}
-        />
-      )}
-
-      {/* Group matches */}
-      {activeTab !== "playoffs" && (
-        <div className="space-y-3">
-          {filteredMatches.map((match) => (
-            <MatchCard
-              key={match.id}
-              match={match}
-              onScoreChange={editable ? handleScoreChange : undefined}
-              onGoalAdd={editable ? handleGoalAdd : undefined}
+      {loading ? (
+        <div className="text-center py-12 text-slate-stone dark:text-dark-text-secondary">
+          {t("loading") || "Spiele werden geladen..."}
+        </div>
+      ) : (
+        <>
+          {/* Playoff Bracket */}
+          {activeTab === "playoffs" && (
+            <PlayoffBracket
+              matches={_playoffMatches}
               editable={editable}
+              onScoreChange={handleScoreChange}
+              onGoalAdd={handleGoalAdd}
             />
-          ))}
-          {filteredMatches.length === 0 && (
-            <div className="text-center py-12 text-slate-stone dark:text-dark-text-secondary">
-              Keine Spiele gefunden.
+          )}
+
+          {/* Group matches */}
+          {activeTab !== "playoffs" && (
+            <div className="space-y-3">
+              {filteredMatches.map((match) => (
+                <MatchCard
+                  key={match.id}
+                  match={match}
+                  onScoreChange={editable ? handleScoreChange : undefined}
+                  onGoalAdd={editable ? handleGoalAdd : undefined}
+                  editable={editable}
+                />
+              ))}
+              {filteredMatches.length === 0 && (
+                <div className="text-center py-12 text-slate-stone dark:text-dark-text-secondary">
+                  Keine Spiele gefunden.
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );
@@ -240,6 +263,23 @@ function TabButton({
         }`}
     >
       {children}
+    </button>
+  );
+}
+
+function EditToggle() {
+  const { editable, toggle } = useEditMode();
+
+  return (
+    <button
+      onClick={toggle}
+      className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+        editable
+          ? "bg-green-600 text-white"
+          : "bg-slate-100 dark:bg-dark-secondary text-slate-600 dark:text-dark-text-secondary hover:bg-slate-200 dark:hover:bg-dark-border"
+      }`}
+    >
+      {editable ? "✏️ Edit-Mode" : "👁 View-Mode"}
     </button>
   );
 }

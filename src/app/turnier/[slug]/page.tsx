@@ -5,8 +5,10 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useTournament } from "@/lib/tournament-context";
 import MatchCard from "@/components/Spielplan/MatchCard";
-import { INITIAL_MATCHES, TEAMS } from "@/lib/tournament-data";
-import { Suspense } from "react";
+import { TEAMS } from "@/lib/tournament-data";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { MatchService } from "@/lib/services/match-service";
+import type { Match } from "@/lib/types";
 
 function ClipboardIcon({ className }: { className?: string }) {
   return (
@@ -130,10 +132,6 @@ export default function TournamentLanding() {
     );
   }
 
-  const upcomingMatches = INITIAL_MATCHES.filter(
-    (m) => m.homeScore === null && m.awayScore === null
-  ).slice(0, 3);
-
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Page Title (no back link — layout handles that) */}
@@ -150,9 +148,7 @@ export default function TournamentLanding() {
             <LocationIcon className="w-4 h-4" />
             {tournament.location}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 text-xs font-medium">
-            {t("status." + tournament.status)}
-          </span>
+          <StatusChip status={tournament.status} t={t} />
         </div>
       </div>
 
@@ -208,27 +204,92 @@ export default function TournamentLanding() {
 
 function NextMatchesSection() {
   const t = useTranslations("home");
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const upcomingMatches = INITIAL_MATCHES.filter(
-    (m) => m.homeScore === null && m.awayScore === null
-  ).slice(0, 3);
+  const loadMatches = useCallback(async () => {
+    try {
+      const loaded = await MatchService.getAllMatches();
+      setMatches(loaded);
+    } catch (err) {
+      console.warn("Failed to load matches:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMatches();
+
+    // Subscribe to realtime match updates
+    const unsubscribe = MatchService.subscribeToAll(() => {
+      loadMatches();
+    });
+
+    return unsubscribe;
+  }, [loadMatches]);
+
+  const upcomingMatches = matches
+    .filter((m) => m.homeScore === null && m.awayScore === null)
+    .slice(0, 3);
 
   return (
     <div>
       <h2 className="text-lg font-bold text-slate-ink dark:text-dark-text mb-4 flex items-center gap-2">
         <span className="w-2 h-2 rounded-full bg-terracotta animate-pulse" />
-        {t("nextMatch")}
+        {loading ? t("nextMatch") + "…" : t("nextMatch")}
       </h2>
-      <div className="space-y-3">
-        {upcomingMatches.map((match) => (
-          <MatchCard key={match.id} match={match} />
-        ))}
-      </div>
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card p-4 animate-pulse"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-12 h-4 bg-slate-200 dark:bg-dark-secondary rounded" />
+                  <div className="w-16 h-4 bg-slate-200 dark:bg-dark-secondary rounded" />
+                </div>
+                <div className="w-16 h-5 bg-slate-200 dark:bg-dark-secondary rounded-full" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3 flex-1">
+                  <div className="w-8 h-8 bg-slate-200 dark:bg-dark-secondary rounded-lg" />
+                  <div className="w-24 h-4 bg-slate-200 dark:bg-dark-secondary rounded" />
+                </div>
+                <div className="w-24 h-10 bg-slate-200 dark:bg-dark-secondary rounded-xl" />
+                <div className="flex items-center gap-3 flex-1 justify-end">
+                  <div className="w-24 h-4 bg-slate-200 dark:bg-dark-secondary rounded" />
+                  <div className="w-8 h-8 bg-slate-200 dark:bg-dark-secondary rounded-lg" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {upcomingMatches.map((match) => (
+            <MatchCard key={match.id} match={match} />
+          ))}
+          {upcomingMatches.length === 0 && (
+            <p className="text-sm text-slate-stone dark:text-dark-text-secondary">
+              {t("nextMatch")} — keine Spiele geplant.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 function GroupPreview() {
+  const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
+
+  const handleImageError = (teamName: string) => {
+    setImageErrors((prev) => new Set(prev).add(teamName));
+  };
+
   return (
     <div>
       <h2 className="text-lg font-bold text-slate-ink dark:text-dark-text mb-4">
@@ -243,41 +304,63 @@ function GroupPreview() {
               className="bg-paper dark:bg-paper border border-slate-hairline dark:border-slate-hairline rounded-xl p-4"
             >
               <h3 className="text-sm font-bold text-slate-ink dark:text-dark-text mb-2">
-                Gruppe {group}
+                {useTranslations("home")("stats.groups")} {group}
               </h3>
               <div className="space-y-2">
-                {groupTeams.map((team) => (
-                  <div key={team.name} className="flex items-center gap-3">
-                    {team.logo ? (
-                      <img
-                        src={team.logo}
-                        alt={`${team.name} Logo`}
-                        className="w-8 h-8 rounded-lg object-cover shrink-0"
-                        onError={(e) => {
-                          const fallback = e.target as HTMLImageElement;
-                          fallback.style.display = "none";
-                          const placeholder =
-                            fallback.nextElementSibling as HTMLDivElement;
-                          if (placeholder) placeholder.style.display = "flex";
-                        }}
-                      />
-                    ) : null}
-                    <div
-                      className={`w-8 h-8 rounded-lg bg-gradient-to-br ${team.color} text-white text-xs shrink-0 flex items-center justify-center ${team.logo ? "hidden" : ""}`}
-                    >
-                      {team.shortName}
+                {groupTeams.map((team) => {
+                  const showLogo = !!team.logo && !imageErrors.has(team.name);
+                  return (
+                    <div key={team.name} className="flex items-center gap-3">
+                      {showLogo ? (
+                        <img
+                          src={team.logo}
+                          alt={`${team.name} Logo`}
+                          className="w-8 h-8 rounded-lg object-cover shrink-0"
+                          onError={() => handleImageError(team.name)}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div
+                          className={`w-8 h-8 rounded-lg bg-gradient-to-br ${team.color} text-white text-xs shrink-0 flex items-center justify-center`}
+                        >
+                          {team.shortName}
+                        </div>
+                      )}
+                      <span className="text-sm text-slate-stone dark:text-dark-text-secondary">
+                        {team.name}
+                      </span>
                     </div>
-                    <span className="text-sm text-slate-stone dark:text-dark-text-secondary">
-                      {team.name}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+function StatusChip({
+  status,
+  t,
+}: {
+  status: "upcoming" | "live" | "finished";
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const colorMap: Record<string, string> = {
+    upcoming: "bg-ochre/20 text-ochre-900 dark:bg-ochre/30 dark:text-ochre-200",
+    live: "bg-emerald-500 text-white dark:bg-emerald-600 dark:text-white",
+    finished:
+      "bg-slate-300 text-slate-800 dark:bg-slate-600 dark:text-slate-100",
+  };
+
+  return (
+    <span
+      className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${colorMap[status]}`}
+    >
+      {t("status." + status)}
+    </span>
   );
 }
 

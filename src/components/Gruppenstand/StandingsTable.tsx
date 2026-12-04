@@ -13,6 +13,11 @@ export default function StandingsTable({ group }: StandingsTableProps) {
   const [standings, setStandings] = useState<StandingsRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [logoErrors, setLogoErrors] = useState<Set<string>>(new Set());
+
+  const handleLogoError = (teamName: string) => {
+    setLogoErrors((prev) => new Set(prev).add(teamName));
+  };
 
   const loadStandings = useCallback(async () => {
     try {
@@ -119,12 +124,13 @@ export default function StandingsTable({ group }: StandingsTableProps) {
                       title="Playoff-Platz"
                     />
                   )}
-                  {row.logo ? (
+                  {row.logo && !logoErrors.has(row.team) ? (
                     <img
                       src={row.logo}
                       alt={`${row.team} Logo`}
                       className="w-6 h-6 object-contain shrink-0"
                       loading="lazy"
+                      onError={() => handleLogoError(row.team)}
                     />
                   ) : (
                     <div className="w-6 h-6 rounded bg-slate-200 dark:bg-dark-secondary shrink-0" />
