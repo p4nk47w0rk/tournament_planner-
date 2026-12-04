@@ -18,6 +18,24 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      // In local dev: Mock-Session-Cookie setzen → Dashboard sichtbar
+      if (
+        typeof process !== "undefined" &&
+        process.env.NEXT_PUBLIC_LOCAL_DEV_EMAIL &&
+        process.env.NEXT_PUBLIC_LOCAL_DEV_PASSWORD
+      ) {
+        // Setze Mock-Session-Cookie damit Server die Session erkennt
+        document.cookie =
+          "sb-access-token-0=local-mock-jwt; path=/; max-age=31536000; SameSite=Lax";
+        document.cookie =
+          "sb-refresh-token-0=local-mock-refresh; path=/; max-age=31536000; SameSite=Lax";
+        document.cookie =
+          "local_dev_logged_out=; path=/; max-age=0; SameSite=Lax";
+        // Full reload: Server rendert Dashboard mit Mock-Cookie, Client hydratisiert korrekt
+        window.location.href = "/";
+        return;
+      }
+
       await signIn(email, password);
       router.push("/");
       router.refresh();

@@ -19,16 +19,14 @@ export function useSession() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Local dev: always return mock session
-    // But respect ?dev=logout flag on first mount
     if (isLocalDevAuth()) {
-      // Check for dev=logout flag from URL
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("dev") === "logout") {
-        setLoading(false);
-        return;
+      const loggedOut = document.cookie.includes("local_dev_logged_out=true");
+      const hasMockJwt = document.cookie.includes("local-mock-jwt");
+      if (loggedOut || !hasMockJwt) {
+        setSession(null);
+      } else {
+        setSession(getLocalDevSession() as any);
       }
-      setSession(getLocalDevSession() as any);
       setLoading(false);
       return;
     }
@@ -59,15 +57,14 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Local dev: always return mock user
-    // But respect ?dev=logout flag on first mount
     if (isLocalDevAuth()) {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("dev") === "logout") {
-        setLoading(false);
-        return;
+      const loggedOut = document.cookie.includes("local_dev_logged_out=true");
+      const hasMockJwt = document.cookie.includes("local-mock-jwt");
+      if (loggedOut || !hasMockJwt) {
+        setUser(null);
+      } else {
+        setUser(getLocalDevUser());
       }
-      setUser(getLocalDevUser());
       setLoading(false);
       return;
     }
@@ -106,14 +103,17 @@ export function useAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
-    // Local dev: redirect to landing page
     if (isLocalDevAuth()) {
-      // Clear any Supabase cookies
+      // Clear Supabase cookies
       document.cookie = "sb-access-token-0=; path=/; max-age=0";
       document.cookie = "sb-refresh-token-0=; path=/; max-age=0";
       document.cookie = "sb-auth-token=; path=/; max-age=0";
-      // Force full reload with dev=logout flag
-      window.location.href = "/?dev=logout";
+      // Set persistent logout flag
+      document.cookie =
+        "local_dev_logged_out=true; path=/; max-age=31536000; SameSite=Lax";
+      // Small delay to ensure cookie is persisted before navigation
+      await new Promise((r) => setTimeout(r, 100));
+      window.location.href = "/";
       return;
     }
 

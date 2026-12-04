@@ -176,6 +176,27 @@ function TeamBadge({ team }: { team?: Team }) {
     );
   }
 
+  if (team.logo) {
+    return (
+      <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0">
+        <img
+          src={team.logo}
+          alt={`${team.shortName} Logo`}
+          className="w-8 h-8 object-cover"
+          onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            target.style.display = "none";
+          }}
+        />
+        <div
+          className={`absolute inset-0 w-8 h-8 rounded-lg bg-gradient-to-br ${team.color} text-white flex items-center justify-center text-xs font-bold`}
+        >
+          {team.shortName}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`w-8 h-8 rounded-lg bg-gradient-to-br ${team.color} text-white shrink-0 flex items-center justify-center text-xs font-bold`}

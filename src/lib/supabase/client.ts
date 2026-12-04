@@ -35,22 +35,23 @@ export function getLocalDevUser() {
   return {
     id: "local-dev-user",
     email: process.env.NEXT_PUBLIC_LOCAL_DEV_EMAIL!,
-    app_metadata: {},
-    user_metadata: {},
-    aud: "authenticated",
-    created_at: "2025-01-01T00:00:00.000Z",
+    app_metadata: {} as Record<string, unknown>,
+    user_metadata: {} as Record<string, unknown>,
+    aud: "authenticated" as const,
+    created_at: "2025-01-01T00:00:00.000Z" as const,
   };
 }
 
 export function getLocalDevSession() {
   if (!isLocalDevAuth()) return null;
+  const user = getLocalDevUser();
   return {
-    user: getLocalDevUser(),
+    user,
     expires_at: 4070908800,
     expires_in: 3600,
     access_token: "local-mock-jwt",
     refresh_token: "local-mock-refresh",
-    token_type: "bearer",
+    token_type: "bearer" as const,
     user_id: "local-dev-user",
-  };
+  } as import("@supabase/supabase-js").Session | null;
 }
