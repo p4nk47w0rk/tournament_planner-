@@ -4,6 +4,7 @@ import { TPWordmarkLight, TPWordmarkDark } from "../Shared/BrandSVGs";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import BuildInfo from "../Shared/BuildInfo";
 
 export default function Footer() {
   const [isDark, setIsDark] = useState(false);
@@ -41,6 +42,9 @@ export default function Footer() {
             {t("privacy") || "Datenschutz"}
           </a>
         </div>
+
+        {/* Version info */}
+        <BuildInfo />
       </div>
     </footer>
   );

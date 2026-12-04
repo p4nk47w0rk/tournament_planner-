@@ -284,6 +284,7 @@ function NextMatchesSection() {
 }
 
 function GroupPreview() {
+  const t = useTranslations("home");
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
 
   const handleImageError = (teamName: string) => {
@@ -293,7 +294,7 @@ function GroupPreview() {
   return (
     <div>
       <h2 className="text-lg font-bold text-slate-ink dark:text-dark-text mb-4">
-        {useTranslations("home")("stats.groups")}
+        {t("stats.groups")}
       </h2>
       <div className="space-y-4">
         {(["A", "B"] as const).map((group) => {
@@ -304,7 +305,7 @@ function GroupPreview() {
               className="bg-paper dark:bg-paper border border-slate-hairline dark:border-slate-hairline rounded-xl p-4"
             >
               <h3 className="text-sm font-bold text-slate-ink dark:text-dark-text mb-2">
-                {useTranslations("home")("stats.groups")} {group}
+                {t("stats.groups")} {group}
               </h3>
               <div className="space-y-2">
                 {groupTeams.map((team) => {
