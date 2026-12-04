@@ -11,6 +11,7 @@ import { MatchService } from "@/lib/services/match-service";
 
 export type GuestViewData =
   | { status: "ok"; token: string; tournamentSlug: string; matches: Match[] }
+  | { status: "archived"; token: string; tournamentSlug: string }
   | { status: "expired"; token: string; tournamentSlug: string }
   | { status: "error"; message: string };
 
@@ -18,6 +19,7 @@ export type GuestViewData =
  * Beschafft Daten für die Guest-View.
  * - Validiert Token
  * - Falls gültig: lädt Matches
+ * - Falls archiviert: gibt archived zurück (Finale-Zusammenfassung)
  * - Falls abgelaufen: gibt expired zurück
  * - Falls ungültig: gibt error zurück
  */
@@ -25,9 +27,17 @@ export async function getGuestViewData(token: string): Promise<GuestViewData> {
   // 1. Token validieren
   const isValid = await GuestTokenService.validateToken(token);
   if (!isValid) {
-    // Prüfen ob Token existiert aber abgelaufen ist
+    // Prüfen ob Token existiert aber abgelaufen/archiviert ist
     const existing = await GuestTokenService.getTokenByToken(token);
     if (existing) {
+      // Archiviert → Finale-Zusammenfassung
+      if (existing.archivedAt) {
+        return {
+          status: "archived",
+          token,
+          tournamentSlug: existing.tournamentSlug,
+        };
+      }
       return {
         status: "expired",
         token,

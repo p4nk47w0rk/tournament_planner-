@@ -1,7 +1,7 @@
 /**
  * GuestTokenService
  *
- * Service für Gast-Token: Generieren, Rotieren, Validieren.
+ * Service für Gast-Token: Generieren, Rotieren, Validieren, Archivieren.
  * Kapselt alle DB-Zugriffe auf die tournament_guest_tokens Tabelle.
  */
 
@@ -25,12 +25,9 @@ function isValidFormat(token: string): boolean {
 }
 
 /**
- * Prüft ob ein Token abgelaufen ist (>24h alt oder nach Turnierende erstellt).
+ * Prüft ob ein Token abgelaufen ist (>24h alt).
  */
-function isTokenExpired(
-  createdAt: string,
-  tournamentEndDate: string | null
-): boolean {
+function isTokenExpiredByAge(createdAt: string): boolean {
   const created = new Date(createdAt).getTime();
   const now = Date.now();
   const ageMs = now - created;
@@ -38,15 +35,7 @@ function isTokenExpired(
   // 24 Stunden in ms
   const maxAgeMs = 24 * 60 * 60 * 1000;
 
-  if (ageMs > maxAgeMs) return true;
-
-  // Auch gegen Turnier-Ende prüfen
-  if (tournamentEndDate) {
-    const endDate = new Date(tournamentEndDate).getTime();
-    if (created > endDate) return true;
-  }
-
-  return false;
+  return ageMs > maxAgeMs;
 }
 
 export class GuestTokenService {
@@ -114,7 +103,7 @@ export class GuestTokenService {
   }
 
   /**
-   * Validiert ob ein Token existiert und gültig ist (nicht älter als 24h).
+   * Validiert ob ein Token existiert, gültig ist und nicht archiviert wurde.
    */
   static async validateToken(token: string): Promise<boolean> {
     if (!isValidFormat(token)) return false;
@@ -129,7 +118,10 @@ export class GuestTokenService {
 
       if (error || !data) return false;
 
-      return !isTokenExpired(data.created_at, null);
+      // Archiviert → ungültig
+      if (data.archived_at) return false;
+
+      return !isTokenExpiredByAge(data.created_at);
     } catch {
       return false;
     }
@@ -141,6 +133,7 @@ export class GuestTokenService {
   static async getTokenByToken(token: string): Promise<{
     token: string;
     tournamentSlug: string;
+    archivedAt: string | null;
   } | null> {
     if (!isValidFormat(token)) return null;
 
@@ -148,7 +141,7 @@ export class GuestTokenService {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("tournament_guest_tokens")
-        .select("token, tournament_slug")
+        .select("token, tournament_slug, archived_at")
         .eq("token", token)
         .single();
 
@@ -157,10 +150,54 @@ export class GuestTokenService {
       return {
         token: data.token,
         tournamentSlug: data.tournament_slug,
+        archivedAt: data.archived_at,
       };
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Prüft ob ein Token archiviert oder abgelaufen ist.
+   */
+  static async isTokenExpired(token: string): Promise<boolean> {
+    if (!isValidFormat(token)) return true;
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("tournament_guest_tokens")
+        .select("*")
+        .eq("token", token)
+        .single();
+
+      if (error || !data) return true;
+
+      // Archiviert → als "abgelaufen" betrachten
+      if (data.archived_at) return true;
+
+      return isTokenExpiredByAge(data.created_at);
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Archiviert einen Token (setzt archived_at).
+   * Nach Archivierung zeigt die Guest-View die Finale-Zusammenfassung.
+   */
+  static async archiveToken(token: string): Promise<void> {
+    if (!isValidFormat(token)) {
+      throw new Error("Ungültiges Token-Format");
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("tournament_guest_tokens")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("token", token);
+
+    if (error) throw error;
   }
 
   /**
@@ -172,6 +209,7 @@ export class GuestTokenService {
       token: row.token,
       tournamentSlug: row.tournament_slug,
       createdAt: row.created_at,
+      archivedAt: row.archived_at,
     };
   }
 }

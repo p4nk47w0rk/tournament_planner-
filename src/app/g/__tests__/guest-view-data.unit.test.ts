@@ -58,16 +58,33 @@ describe("getGuestViewData", () => {
 
   describe("expired token", () => {
     it("should return expired status for old token", async () => {
-      // Token exists but is expired
+      // Token exists but is expired (not archived)
       mockValidateToken.mockResolvedValue(false);
       mockGetTokenByToken.mockResolvedValue({
         token: "abcdef0123456789",
         tournamentSlug: "bambinicup-2026",
+        archivedAt: null,
       });
 
       const result = await getGuestViewData("abcdef0123456789");
 
       expect(result).toHaveProperty("status", "expired");
+      expect(result).toHaveProperty("tournamentSlug", "bambinicup-2026");
+    });
+  });
+
+  describe("archived token", () => {
+    it("should return archived status when token is archived", async () => {
+      mockValidateToken.mockResolvedValue(false);
+      mockGetTokenByToken.mockResolvedValue({
+        token: "abcdef0123456789",
+        tournamentSlug: "bambinicup-2026",
+        archivedAt: "2026-12-04T10:00:00Z",
+      });
+
+      const result = await getGuestViewData("abcdef0123456789");
+
+      expect(result).toHaveProperty("status", "archived");
       expect(result).toHaveProperty("tournamentSlug", "bambinicup-2026");
     });
   });
@@ -78,6 +95,7 @@ describe("getGuestViewData", () => {
       mockGetTokenByToken.mockResolvedValue({
         token: "abcdef0123456789",
         tournamentSlug: "bambinicup-2026",
+        archivedAt: null,
       });
 
       // Mock MatchService.getAllMatches

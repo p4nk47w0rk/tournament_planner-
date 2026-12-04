@@ -101,6 +101,7 @@ export interface GuestToken {
   token: string;
   tournamentSlug: string;
   createdAt: string;
+  archivedAt: string | null;
 }
 
 export interface GuestTokenDbRow {
@@ -108,6 +109,7 @@ export interface GuestTokenDbRow {
   token: string;
   tournament_slug: string;
   created_at: string;
+  archived_at: string | null;
 }
 
 // ============================================
