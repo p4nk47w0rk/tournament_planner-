@@ -10,11 +10,26 @@ export default function Navbar() {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
   const { editable, toggle: toggleEditMode } = useEditMode();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userInitial = user?.email?.charAt(0).toUpperCase() ?? "T";
 
   const handleLogout = async () => {
     await signOut();
     localStorage.removeItem("edit-mode");
+    setUserMenuOpen(false);
   };
+
+  // Close user menu on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest("[data-user-menu]")) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
 
   return (
     <nav className="navbar sticky top-0 z-40 bg-white dark:bg-dark-card shadow-sm">
@@ -30,13 +45,9 @@ export default function Navbar() {
             </span>
           </a>
 
-          {/* Desktop Nav Items */}
+          {/* Desktop Nav Items — global only */}
           <div className="hidden md:flex items-center gap-1">
             <NavItem href="/" label="Home" />
-            <NavItem href="/spielplan" label="Spielplan" />
-            <NavItem href="/gruppen" label="Gruppen" />
-            <NavItem href="/teams" label="Teams" />
-            <NavItem href="/infos" label="Infos" />
           </div>
 
           {/* Right side: Auth + Locale + Theme */}
@@ -45,26 +56,67 @@ export default function Navbar() {
               <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
             ) : isAuthenticated && user ? (
               <>
-                <span className="hidden sm:inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-                  Admin
-                </span>
-                <button
-                  onClick={toggleEditMode}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${
-                    editable
-                      ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-                      : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
-                  }`}
-                  title={editable ? "Edit-Mode: AN" : "Edit-Mode: AUS"}
-                >
-                  {editable ? "✏️ Edit" : "👁 View"}
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                >
-                  Logout
-                </button>
+                {/* User dropdown */}
+                <div className="relative" data-user-menu>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setUserMenuOpen(!userMenuOpen);
+                    }}
+                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-dark-secondary transition-colors"
+                    aria-label="Benutzermenü"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-[#D97757] text-white flex items-center justify-center text-sm font-bold">
+                      {userInitial}
+                    </div>
+                    <span className="hidden sm:block text-sm font-medium text-slate-ink dark:text-dark-text">
+                      {user.email?.split("@")[0]}
+                    </span>
+                    <svg
+                      className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${userMenuOpen ? "rotate-180" : ""}`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </button>
+
+                  {/* Dropdown */}
+                  {userMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-dark-card rounded-xl shadow-lg border border-slate-200 dark:border-dark-border py-1 z-50">
+                      <div className="px-3 py-2 border-b border-slate-100 dark:border-dark-border">
+                        <p className="text-xs text-slate-500 dark:text-dark-text-secondary">
+                          Angemeldet als
+                        </p>
+                        <p className="text-sm font-medium text-slate-ink dark:text-dark-text truncate">
+                          {user.email}
+                        </p>
+                      </div>
+                      <button
+                        onClick={toggleEditMode}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                          editable
+                            ? "text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20"
+                            : "text-slate-700 dark:text-dark-text hover:bg-slate-50 dark:hover:bg-dark-secondary"
+                        }`}
+                      >
+                        {editable ? "✏️ Edit-Mode: AN" : "👁 View-Mode"}
+                      </button>
+                      <button
+                        onClick={handleLogout}
+                        className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                      >
+                        Abmelden
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <a
@@ -116,10 +168,6 @@ export default function Navbar() {
           <div className="md:hidden pb-4">
             <div className="flex flex-col gap-1">
               <NavItem href="/" label="Home" mobile />
-              <NavItem href="/spielplan" label="Spielplan" mobile />
-              <NavItem href="/gruppen" label="Gruppen" mobile />
-              <NavItem href="/teams" label="Teams" mobile />
-              <NavItem href="/infos" label="Infos" mobile />
             </div>
           </div>
         )}
