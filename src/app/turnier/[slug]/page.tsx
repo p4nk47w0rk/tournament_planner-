@@ -164,8 +164,8 @@ export default function TournamentLanding() {
             {/* Share Button */}
             <button
               onClick={() => setShowShareDialog(true)}
-              className="shrink-0 bg-sage-600 hover:bg-sage-700 text-white font-medium py-2.5 px-4 rounded-xl transition-colors flex items-center gap-2 text-sm"
-              style={{ minHeight: "44px" }}
+              className="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-5 rounded-xl shadow-lg transition-all flex items-center gap-2 text-sm"
+              style={{ minHeight: "48px" }}
               aria-label="Gast-Link erstellen"
             >
               <svg
@@ -201,7 +201,7 @@ export default function TournamentLanding() {
                   strokeWidth="2"
                 />
               </svg>
-              <span className="hidden sm:inline">QR-Code</span>
+              Teilen
             </button>
           </div>
         </div>
