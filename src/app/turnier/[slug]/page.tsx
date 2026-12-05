@@ -8,6 +8,7 @@ import MatchCard from "@/components/Spielplan/MatchCard";
 import { TEAMS } from "@/lib/tournament-data";
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { MatchService } from "@/lib/services/match-service";
+import GuestShareDialog from "@/components/Guest/GuestShareDialog";
 import type { Match } from "@/lib/types";
 
 function ClipboardIcon({ className }: { className?: string }) {
@@ -116,6 +117,7 @@ export default function TournamentLanding() {
   const params = useParams();
   const slug = params?.slug as string;
   const { tournaments } = useTournament();
+  const [showShareDialog, setShowShareDialog] = useState(false);
 
   const tournament = tournaments.find((t) => t.slug === slug);
 
@@ -133,72 +135,125 @@ export default function TournamentLanding() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Title (no back link — layout handles that) */}
-      <div className="mb-10">
-        <h1 className="text-3xl font-bold text-slate-ink dark:text-dark-text mb-2">
-          {tournament.name}
-        </h1>
-        <div className="flex flex-wrap items-center gap-4 text-sm text-slate-stone dark:text-dark-text-secondary">
-          <span className="flex items-center gap-1.5">
-            <DateIcon className="w-4 h-4" />
-            {tournament.date}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <LocationIcon className="w-4 h-4" />
-            {tournament.location}
-          </span>
-          <StatusChip status={tournament.status} t={t} />
+    <>
+      <GuestShareDialog
+        isOpen={showShareDialog}
+        onClose={() => setShowShareDialog(false)}
+        tournamentSlug={slug}
+      />
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title */}
+        <div className="mb-10">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-slate-ink dark:text-dark-text mb-2">
+                {tournament.name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-4 text-sm text-slate-stone dark:text-dark-text-secondary">
+                <span className="flex items-center gap-1.5">
+                  <DateIcon className="w-4 h-4" />
+                  {tournament.date}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <LocationIcon className="w-4 h-4" />
+                  {tournament.location}
+                </span>
+                <StatusChip status={tournament.status} t={t} />
+              </div>
+            </div>
+            {/* Share Button */}
+            <button
+              onClick={() => setShowShareDialog(true)}
+              className="shrink-0 bg-sage-600 hover:bg-sage-700 text-white font-medium py-2.5 px-4 rounded-xl transition-colors flex items-center gap-2 text-sm"
+              style={{ minHeight: "44px" }}
+              aria-label="Gast-Link erstellen"
+            >
+              <svg
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <rect x="3" y="3" width="7" height="7" rx="1" strokeWidth="2" />
+                <rect
+                  x="14"
+                  y="3"
+                  width="7"
+                  height="7"
+                  rx="1"
+                  strokeWidth="2"
+                />
+                <rect
+                  x="3"
+                  y="14"
+                  width="7"
+                  height="7"
+                  rx="1"
+                  strokeWidth="2"
+                />
+                <rect
+                  x="14"
+                  y="14"
+                  width="7"
+                  height="7"
+                  rx="1"
+                  strokeWidth="2"
+                />
+              </svg>
+              <span className="hidden sm:inline">QR-Code</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+          <StatCard
+            value={String(tournament.teamCount)}
+            label={t("stats.teams")}
+          />
+          <StatCard
+            value={String(tournament.matchCount)}
+            label={t("stats.matches")}
+          />
+          <StatCard
+            value={String(tournament.groupCount)}
+            label={t("stats.groups")}
+          />
+          <StatCard
+            value={String(tournament.groupCount * 2)}
+            label={t("stats.fields")}
+          />
+        </div>
+
+        {/* Quick Navigation */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+          <QuickLink
+            href={`/turnier/${tournament.slug}/spielplan`}
+            label={t("quickLinks.schedule")}
+            icon="schedule"
+          />
+          <QuickLink
+            href={`/turnier/${tournament.slug}/gruppen`}
+            label={t("quickLinks.standings")}
+            icon="standings"
+          />
+          <QuickLink
+            href={`/turnier/${tournament.slug}/teams`}
+            label={t("quickLinks.teams")}
+            icon="teams"
+          />
+        </div>
+
+        {/* Preview sections */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <Suspense fallback={<div className="text-slate-stone">Laden...</div>}>
+            <NextMatchesSection />
+          </Suspense>
+          <GroupPreview />
         </div>
       </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
-        <StatCard
-          value={String(tournament.teamCount)}
-          label={t("stats.teams")}
-        />
-        <StatCard
-          value={String(tournament.matchCount)}
-          label={t("stats.matches")}
-        />
-        <StatCard
-          value={String(tournament.groupCount)}
-          label={t("stats.groups")}
-        />
-        <StatCard
-          value={String(tournament.groupCount * 2)}
-          label={t("stats.fields")}
-        />
-      </div>
-
-      {/* Quick Navigation */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-        <QuickLink
-          href={`/turnier/${tournament.slug}/spielplan`}
-          label={t("quickLinks.schedule")}
-          icon="schedule"
-        />
-        <QuickLink
-          href={`/turnier/${tournament.slug}/gruppen`}
-          label={t("quickLinks.standings")}
-          icon="standings"
-        />
-        <QuickLink
-          href={`/turnier/${tournament.slug}/teams`}
-          label={t("quickLinks.teams")}
-          icon="teams"
-        />
-      </div>
-
-      {/* Preview sections */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Suspense fallback={<div className="text-slate-stone">Laden...</div>}>
-          <NextMatchesSection />
-        </Suspense>
-        <GroupPreview />
-      </div>
-    </div>
+    </>
   );
 }
 
