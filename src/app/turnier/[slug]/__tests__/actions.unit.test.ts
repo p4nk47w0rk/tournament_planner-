@@ -20,8 +20,7 @@ const mockSupabase = {
   },
 };
 vi.mock("@/lib/supabase/server", () => ({
-  createAdminClient: () => mockSupabase,
-  createClient: () => mockSupabase,
+  createClient: () => Promise.resolve(mockSupabase),
 }));
 
 // Mock revalidatePath (Nichts zu tun in Tests)

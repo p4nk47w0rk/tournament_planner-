@@ -10,15 +10,15 @@
 
 import { revalidatePath } from "next/cache";
 import { GuestTokenService } from "@/lib/services/guest-token-service";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 
 /**
  * Generiert oder rotiert einen Gast-Token.
  * Gibt { token, url } zurück.
  */
 export async function generateGuestToken(slug: string) {
-  // Admin client bypasses RLS — funktioniert in Server Action
-  const supabase = createAdminClient();
+  // Server-Client mit Cookie-Auth — funktioniert mit RLS via Anon Key
+  const supabase = await createClient();
   const token = await GuestTokenService.generateToken(slug, supabase);
   revalidatePath(`/turnier/${slug}`);
 
@@ -33,7 +33,7 @@ export async function generateGuestToken(slug: string) {
  * Setzt archived_at auf den aktuellen Token und löst Cache neu aus.
  */
 export async function archiveTournament(slug: string) {
-  const supabase = createAdminClient();
+  const supabase = await createClient();
 
   // Hole existierenden Token
   const { data: tokens } = await supabase

@@ -4,14 +4,14 @@
  * Testet die API Route OHNE GuestTokenService-Mock —
  * nur Supabase-Client ist gemockt.
  * Damit wird die volle Kette geprüft:
- *   Request → Route → Admin-Client → GuestTokenService → Supabase
+ *   Request → Route → Server-Client (Cookie Auth) → GuestTokenService → Supabase
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextRequest } from "next/server";
 
 // ============================================
-// Supabase-Client mock (für createAdminClient)
+// Supabase-Client mock (für createClient)
 // ============================================
 
 const mockSupabase = {
@@ -21,7 +21,7 @@ const mockSupabase = {
   },
 };
 vi.mock("@/lib/supabase/server", () => ({
-  createAdminClient: () => mockSupabase,
+  createClient: () => Promise.resolve(mockSupabase),
 }));
 
 // Import after Supabase mock setup

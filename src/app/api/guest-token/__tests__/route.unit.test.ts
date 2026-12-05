@@ -2,19 +2,19 @@
  * Tests: GuestShareDialog — API Route
  *
  * Testet die POST /api/guest-token Route.
- * Mock: GuestTokenService UND createAdminClient.
+ * Mock: GuestTokenService UND createClient (Server-Client via Cookie Auth).
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextRequest } from "next/server";
 
-// Mock Supabase admin client für API route
-const mockSupabaseAdmin = {
+// Mock Supabase server client für API route
+const mockSupabase = {
   from: vi.fn(),
   auth: { getUser: vi.fn() },
 };
 vi.mock("@/lib/supabase/server", () => ({
-  createAdminClient: () => mockSupabaseAdmin,
+  createClient: () => Promise.resolve(mockSupabase),
 }));
 
 // Mock GuestTokenService
@@ -80,13 +80,21 @@ describe("POST /api/guest-token", () => {
     expect(data.error).toBeDefined();
   });
 
-  it("should use admin client from server module", async () => {
-    mockGenerateToken.mockResolvedValue(mockGenerateToken);
+  it("should use server client from server module", async () => {
+    mockGenerateToken.mockResolvedValue({
+      id: 1,
+      token: "abcdef0123456789",
+      tournamentSlug: "test-cup",
+      createdAt: new Date().toISOString(),
+    });
 
     const request = createMockRequest({ slug: "test-cup" });
     await POST(request);
 
-    // Verify that createAdminClient was called (by route importing it)
-    // The mock is automatically used because we mock @/lib/supabase/server
+    // Verify that GuestTokenService.generateToken was called
+    expect(mockGenerateToken).toHaveBeenCalledWith(
+      "test-cup",
+      expect.anything()
+    );
   });
 });
