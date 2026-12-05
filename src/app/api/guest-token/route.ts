@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { GuestTokenService } from "@/lib/services/guest-token-service";
+import { createAdminClient } from "@/lib/supabase/server";
 
 /**
  * POST /api/guest-token
@@ -23,7 +24,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = await GuestTokenService.generateToken(slug);
+    // Admin client bypasses RLS — funktioniert in API Route (Server)
+    const supabase = createAdminClient();
+    const token = await GuestTokenService.generateToken(slug, supabase);
 
     return NextResponse.json({
       token: token.token,

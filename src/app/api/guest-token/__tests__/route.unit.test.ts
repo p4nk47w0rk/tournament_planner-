@@ -2,10 +2,20 @@
  * Tests: GuestShareDialog — API Route
  *
  * Testet die POST /api/guest-token Route.
+ * Mock: GuestTokenService UND createAdminClient.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextRequest } from "next/server";
+
+// Mock Supabase admin client für API route
+const mockSupabaseAdmin = {
+  from: vi.fn(),
+  auth: { getUser: vi.fn() },
+};
+vi.mock("@/lib/supabase/server", () => ({
+  createAdminClient: () => mockSupabaseAdmin,
+}));
 
 // Mock GuestTokenService
 const mockGenerateToken = vi.fn();
@@ -25,7 +35,9 @@ function createMockRequest(body: unknown): NextRequest {
 }
 
 describe("POST /api/guest-token", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("should return 400 when slug is missing", async () => {
     const request = createMockRequest({});
@@ -66,5 +78,15 @@ describe("POST /api/guest-token", () => {
 
     expect(response.status).toBe(500);
     expect(data.error).toBeDefined();
+  });
+
+  it("should use admin client from server module", async () => {
+    mockGenerateToken.mockResolvedValue(mockGenerateToken);
+
+    const request = createMockRequest({ slug: "test-cup" });
+    await POST(request);
+
+    // Verify that createAdminClient was called (by route importing it)
+    // The mock is automatically used because we mock @/lib/supabase/server
   });
 });

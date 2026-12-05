@@ -5,13 +5,21 @@
  * Kapselt alle DB-Zugriffe auf die tournament_guest_tokens Tabelle.
  */
 
-import { createClient } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GuestToken, GuestTokenDbRow } from "@/lib/types";
 
 /**
  * Generiert einen 16-stelligen hex-String Token.
+ * Browser: crypto.getRandomValues
+ * Node.js: crypto.randomBytes (falls getRandomValues nicht verfügbar)
  */
 function generateTokenString(): string {
+  // Node.js environment
+  if (typeof process !== "undefined" && process.versions?.node) {
+    const crypto = require("crypto");
+    return crypto.randomBytes(8).toString("hex");
+  }
+  // Browser environment
   return Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -44,9 +52,9 @@ export class GuestTokenService {
    */
   private static async insertToken(
     token: string,
-    slug: string
+    slug: string,
+    supabase: SupabaseClient
   ): Promise<{ data: GuestTokenDbRow | null; error: unknown }> {
-    const supabase = createClient();
     return supabase
       .from("tournament_guest_tokens")
       .insert([{ token, tournament_slug: slug }])
@@ -57,14 +65,33 @@ export class GuestTokenService {
   /**
    * Generiert einen neuen Gast-Token für ein Turnier.
    * Bei UNIQUE-Verletzung (Kollision) wird automatisch neu generiert.
+   * Optionaler Supabase-Client für Server-Use-Case (API Route / Server Actions).
    */
-  static async generateToken(slug: string): Promise<GuestToken> {
+  static async generateToken(
+    slug: string,
+    supabase?: SupabaseClient
+  ): Promise<GuestToken> {
+    if (!supabase) {
+      // Browser-Client (Standard, für Client Components und Tests)
+      const { createClient } = await import("@/lib/supabase/client");
+      supabase = createClient();
+    }
+    return this.generateWithClient(slug, supabase);
+  }
+
+  /**
+   * Intern: Token generieren mit explizitem Supabase-Client.
+   */
+  private static async generateWithClient(
+    slug: string,
+    supabase: SupabaseClient
+  ): Promise<GuestToken> {
     let retries = 0;
     const maxRetries = 10;
 
     do {
       const token = generateTokenString();
-      const { data, error } = await this.insertToken(token, slug);
+      const { data, error } = await this.insertToken(token, slug, supabase);
 
       if (error) {
         if ((error as { code?: string }).code === "23505") {
@@ -86,6 +113,7 @@ export class GuestTokenService {
    * Generiert neuen Token, alter bleibt bestehen.
    */
   static async rotateToken(slug: string): Promise<GuestToken> {
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
 
     // Finde existierenden Token
@@ -99,7 +127,7 @@ export class GuestTokenService {
       throw new Error("No existing token found");
     }
 
-    return this.generateToken(slug);
+    return this.generateWithClient(slug, supabase);
   }
 
   /**
@@ -109,6 +137,7 @@ export class GuestTokenService {
     if (!isValidFormat(token)) return false;
 
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data, error } = await supabase
         .from("tournament_guest_tokens")
@@ -138,6 +167,7 @@ export class GuestTokenService {
     if (!isValidFormat(token)) return null;
 
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data, error } = await supabase
         .from("tournament_guest_tokens")
@@ -164,6 +194,7 @@ export class GuestTokenService {
     if (!isValidFormat(token)) return true;
 
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { data, error } = await supabase
         .from("tournament_guest_tokens")
@@ -186,12 +217,19 @@ export class GuestTokenService {
    * Archiviert einen Token (setzt archived_at).
    * Nach Archivierung zeigt die Guest-View die Finale-Zusammenfassung.
    */
-  static async archiveToken(token: string): Promise<void> {
+  static async archiveToken(
+    token: string,
+    supabase?: SupabaseClient
+  ): Promise<void> {
     if (!isValidFormat(token)) {
       throw new Error("Ungültiges Token-Format");
     }
 
-    const supabase = createClient();
+    if (!supabase) {
+      const { createClient } = await import("@/lib/supabase/client");
+      supabase = createClient();
+    }
+
     const { error } = await supabase
       .from("tournament_guest_tokens")
       .update({ archived_at: new Date().toISOString() })
